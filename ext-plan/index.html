@@ -302,7 +302,7 @@ function gHTML(vs,days,pxh,cut){
   EX.forEach((e,i)=>h+=`<div class="lane" style="top:${HD+i*GH}px;width:${W}px"></div>`);
   for(const b of B){if(end(b)<=vs||b.s>=ve)continue;let x=(b.s-vs)/H*pxh,w=Math.max(dur(b)/60*pxh,6);const y=HD+EX.indexOf(b.ext)*GH+2;let c=cut?"":(S.sel===b.id?" sel":"")+(b.ov?" ov":"");
     if(cut){if(x<0){w+=x;x=0;c+=" cutl"}if(x+w>W){w=W-x;c+=" cutr"}}
-    h+=b.k==="P"?`<div class="blk${c}${b.tr==="run"?" cont":""}${b.pin!=null?" pin":""}${b.late?" late":""}" data-id="${b.id}" style="left:${x}px;width:${w}px;top:${y}px"><div class="t">Cap ${b.cap} t/hr · ${bt(b)} B${b.pk?`<i>${b.pk.replace("PACK-","Pack ")}</i>`:""}</div><div class="b">${esc(name(b))} (${b.q} t)</div>${w>=20?'<div class="rs"></div>':""}<button class="bx bxa" data-addafter="${b.id}" title="เพิ่ม Runtime ต่อจากงานนี้">+</button></div>`
+    h+=b.k==="P"?`<div class="blk${c}${b.tr==="run"?" cont":""}${b.pin!=null?" pin":""}${b.late?" late":""}" data-id="${b.id}" style="left:${x}px;width:${w}px;top:${y}px"><div class="t">Cap ${b.cap} t/hr · FG ${b.q} t${b.pk?`<i>${b.pk.replace("PACK-","Pack ")}</i>`:""}</div><div class="b">${esc(name(b))}</div>${w>=20?'<div class="rs"></div>':""}<button class="bx bxa" data-addafter="${b.id}" title="เพิ่ม Runtime ต่อจากงานนี้">+</button></div>`
     :`<div class="blk D ${cls(b.proc)}${c}${b.pin!=null?" pin":""}${b.late?" late":""}" data-id="${b.id}" style="left:${x}px;width:${w}px;top:${y}px">${w>40?esc(short(b.proc)):""}${w>=20?'<div class="rs"></div>':""}<button class="bx bxa" data-addafter="${b.id}" title="เพิ่ม Runtime ต่อจากนี้">+</button><button class="bx bxd" data-rm="${b.id}" title="ลบ ${esc(short(b.proc))}">−</button></div>`}
   const n=Date.now();if(n>vs&&n<ve)h+=`<div class="now" style="left:${(n-vs)/H*pxh}px"></div>`;
   return {h,W}
@@ -334,7 +334,7 @@ function status(){const cw=wkOf(S.vs),js=JSON.stringify({wk:wkKey(cw),b:docW(cw)
 // ---- ลาก / ย่อขยาย ----
 let drag=null;const tip=$("#tip"),rip=()=>$("#rip").checked;
 const place=b=>{const el=document.querySelector(`.blk[data-id="${b.id}"]`);if(!el)return;el.style.left=(b.s-S.vs)/H*S.pxh+"px";el.style.top=HD+EX.indexOf(b.ext)*GH+2+"px";el.style.width=Math.max(dur(b)/60*S.pxh,6)+"px";
-  if(b.k==="P"){el.querySelector(".t").firstChild.textContent=`Cap ${b.cap} t/hr · ${bt(b)} B`;el.querySelector(".b").textContent=`${name(b)} (${b.q} t)`}};
+  if(b.k==="P"){el.querySelector(".t").firstChild.textContent=`Cap ${b.cap} t/hr · FG ${b.q} t`;el.querySelector(".b").textContent=name(b)}};
 const showTip=(ev,t)=>{tip.style.display="block";tip.textContent=t;tip.style.left=Math.min(ev.clientX+12,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=Math.max(4,ev.clientY-tip.offsetHeight-14)+"px"};
 $("#g").addEventListener("pointerdown",ev=>{if(ev.target.closest(".bx"))return;const el=ev.target.closest(".blk");if(!el)return;if(S.ro){S.sel=el.dataset.id;side();gantt();return}const b=B.find(x=>x.id===el.dataset.id),L=lane(b.ext);
   drag={b,el,x0:ev.clientX,s0:b.s,d0:dur(b),e0:b.ext,rs:ev.target.classList.contains("rs"),mv:false,sn:JSON.stringify(B),first:L[0]===b,ls:L.map(x=>[x,x.s,x.pin])};el.setPointerCapture(ev.pointerId)});
@@ -682,7 +682,7 @@ async function start(){const q=new URLSearchParams(location.search),tk=q.get("hu
   ingest(r.plans,a,b);fix();baseline();side();gantt();$("#gate").hidden=true}
 start();
 // เวอร์ชันใหม่: เช็คหน้าเว็บตัวเองตอนเปิด/กลับมาที่แท็บ → ขึ้นแถบให้กดโหลดใหม่ (ไม่ต้องจำกด F5)
-const EP_BUILD="202611301236";let epChk=0;
+const EP_BUILD="202612010512";let epChk=0;
 async function chkVer(){if(Date.now()-epChk<5*60e3)return;epChk=Date.now();try{const h=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(),m=h.match(/const EP_BUILD="([0-9]+)"/);
   if(m&&m[1]!==EP_BUILD&&!$("#verbar")){const d=document.createElement("div");d.id="verbar";d.style.cssText="position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:50;background:#FAAA20;color:#2E2E2E;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 4px 14px #0004;cursor:pointer";
     d.textContent="มีเวอร์ชันใหม่ · แตะเพื่อโหลดใหม่"+(changed().length?" (บันทึกแผนก่อน)":"");d.onclick=()=>{if(!S.ro&&changed().length)return toast("บันทึกแผนก่อนโหลดใหม่");location.replace(location.pathname+"?v="+m[1])};document.body.appendChild(d)}}catch(e){}}
