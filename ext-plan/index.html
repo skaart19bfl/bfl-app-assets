@@ -204,8 +204,8 @@ th{font-size:12px;color:var(--mut);font-weight:600;background:var(--bg)}td.n{tex
   <div class="card" style="margin-bottom:14px" data-html2canvas-ignore>
     <div class="tool" style="margin:0">
       <div class="grp"><span>ช่วงวันผลิต</span><input type="date" id="sF" style="width:160px"><span>ถึง</span><input type="date" id="sT" style="width:160px"></div>
-      <button class="btn g" id="sLoad">ดึงข้อมูล Actual</button><button class="btn g" id="xS">ส่งออกรูปทั้งหน้า</button>
-      <span class="note" style="margin:0">เวลาจริง = ช่วงที่ Coater บันทึกของ lot (ยอด = Total_Weight ล่าสุด) · ชม.เดิน/DT = Extruder_Runtime ของเครื่องในช่วงนั้น · ช่วงไม่เกิน 31 วัน</span>
+      <button class="btn g" id="sLoad">ดึงข้อมูล Actual</button><span id="sAt" class="note" style="margin:0"></span><button class="btn g" id="xS">ส่งออกรูปทั้งหน้า</button>
+      <span class="note" style="margin:0">เวลาจริง = ช่วงที่ Coater บันทึกของ lot (เริ่มนับจากเริ่มเดิน Runtime ของ lot ได้ไม่เกิน 3 ชม. · lot ที่กำลังเดินนับถึงปัจจุบัน) · ยอด = Total_Weight ล่าสุด · ชม.เดิน/DT = Extruder_Runtime ของเครื่องในช่วงนั้น · ดึงใหม่เองเมื่อเปิดแท็บ/เปลี่ยนช่วง (ถ้าข้อมูลเก่ากว่า 3 นาที) · ช่วงไม่เกิน 31 วัน</span>
     </div>
   </div>
   <h2 style="font-size:15px;margin:4px 0 8px">รวม 2 เครื่อง</h2><div class="kpis" id="kpis"></div>
@@ -630,8 +630,9 @@ function cmpGantt(f,t){const px=44,W=24*px,RH=30,lanes=[];EX.forEach(e=>{lanes.p
       else segs.filter(s=>s[0]===e&&s[1]<d1&&s[2]>d0).forEach(s=>{const x=X(s[1]),w=Math.max(1,X(s[2])-x),bg=sgBg(s),dark=bg!==SGC.R&&bg!==SGC["?"];
         h+=`<div class="cgb" style="left:${x}px;width:${w}px;top:${y+3}px;background:${bg};color:${dark?"#fff":"#1d1d1d"}" title="จริง · ${esc(s[3]==="R"?"เดินเครื่อง "+(PM[s[5]]?PM[s[5]][1]:s[5]||""):s[4]||"ไม่ทราบสถานะ")} · ${fdt(s[1])} → ${fdt(s[2])} (${fhm((s[2]-s[1])/MN)} ชม.)">${w>46?esc(s[3]==="R"?c97(s[5]||""):short(s[4]||"")):""}</div>`})});
     const n=Date.now();if(n>d0&&n<d1)h+=`<div class="cgn" style="left:${X(n)}px"></div>`;
-    const ov=(a,b)=>Math.max(0,Math.min(b,d1)-Math.max(a,d0))/H,st=EX.map(e=>{const hp=B.some(b=>b.ext===e&&b.s<d1&&end(b)>d0),pr=B.filter(b=>b.ext===e&&b.k==="P").reduce((a,b)=>a+ov(b.s,end(b)),0),ar=segs.filter(s=>s[0]===e&&s[3]==="R").reduce((a,s)=>a+ov(s[1],s[2]),0),dd=ar-pr;
-      return `<span>${e.replace("EXT-","Ext.")} เดินเครื่อง แผน <b>${hp?pr.toFixed(1):"ไม่มีแผน"}</b> · จริง <b>${segs.length?ar.toFixed(1):"–"}</b> ชม.${segs.length&&hp&&(pr||ar)?` <b style="color:${dd<-0.25?"var(--red)":dd>0.25?"#2E7D32":"var(--mut)"}">(${dd>=0?"+":""}${dd.toFixed(1)})</b>`:""}</span>`}).join("");
+    const cur=n>d0&&n<d1,ovL=(a,b,lim)=>Math.max(0,Math.min(b,lim)-Math.max(a,d0))/H,ov=(a,b)=>ovL(a,b,d1),st=EX.map(e=>{const hp=B.some(b=>b.ext===e&&b.s<d1&&end(b)>d0),pf=B.filter(b=>b.ext===e&&b.k==="P").reduce((a,b)=>a+ov(b.s,end(b)),0),
+      pr=cur?B.filter(b=>b.ext===e&&b.k==="P").reduce((a,b)=>a+ovL(b.s,end(b),n),0):pf,ar=segs.filter(s=>s[0]===e&&s[3]==="R").reduce((a,s)=>a+ov(s[1],s[2]),0),dd=ar-pr;
+      return `<span>${e.replace("EXT-","Ext.")} เดินเครื่อง ${cur?`แผนถึง ${ft(n)}`:"แผน"} <b>${hp?pr.toFixed(1):"ไม่มีแผน"}</b> · จริง <b>${segs.length?ar.toFixed(1):"–"}</b> ชม.${segs.length&&hp&&(pr||ar)?` <b style="color:${dd<-0.25?"var(--red)":dd>0.25?"#2E7D32":"var(--mut)"}">(${dd>=0?"+":""}${dd.toFixed(1)})</b>`:""}${cur&&hp?` <span class="note" style="margin:0">· แผนทั้งวัน ${pf.toFixed(1)}</span>`:""}</span>`}).join("");
     out+=`<div class="cgday"><div class="exdh">วันผลิต ${fd(d0)} (08:00) – ${fd(d1)} (08:00)<span class="cgst">${st}</span></div><div class="cgw" style="grid-template-columns:110px ${W}px"><div class="cglab"><div style="height:24px"></div>${lanes.map(([e,k])=>`<div class="${k==="act"?"act":""}">${e.replace("EXT-","Ext.")} ${k==="plan"?"แผน":"จริง"}</div>`).join("")}</div><div class="cgt" style="width:${W}px;height:${24+lanes.length*RH+1}px">${h}</div></div></div>`}
   return (segs.length?"":`<p class="note" style="margin:0 0 8px">ยังไม่มีข้อมูลจริงของช่วงนี้ — กด "ดึงข้อมูล Actual" (แถว "จริง" จะว่าง)</p>`)+out
     +`<div class="legend"><span><i style="background:#FFF04D"></i>แผน: สินค้า (รหัส · ตัน)</span><span><i style="background:#A9D08E"></i>จริง: เดินเครื่อง (รหัสสินค้า)</span><span><i style="background:#2E7D32"></i>แจ้งพร้อมเดิน</span><span><i style="background:#E53935"></i>หยุดเครื่อง-จบเบอร์ / เปลี่ยนสี</span><span><i style="background:#A3100F"></i>เคลียร์ระบบลำเลียง</span><span><i style="background:#9AA3B5"></i>หยุดตามแผนอื่น</span><span><i style="background:#E08A00"></i>PD-Downtime</span><span><i style="background:#7B1FA2"></i>เครื่องเสีย</span><span><i style="background:#CFD5E1"></i>ไม่ทราบสถานะ</span><span>ชี้ที่บล็อกเพื่อดูเวลา · ตัวเลขในวงเล็บ = จริง − แผน</span></div>`}
@@ -649,12 +650,16 @@ function summary(){const [f,t]=sumRange();if(!(t>f))return;S.cf=f;S.ct=t;
     ${simpleTable(l,ex)}<details data-html2canvas-ignore style="margin-top:8px"><summary>รายละเอียดเพิ่มเติม (Rate · ชม.เดิน · DT · หยุดตามแผน)</summary>${table(l,ex)}</details></div>`}).join("")}
 async function loadActual(){const [f,t]=sumRange();if(!(t>f)||t-f>32*24*H)return toast("เลือกช่วงไม่เกิน 31 วัน");$("#sLoad").disabled=true;toast("กำลังดึงข้อมูลจริง…");
   try{await ensure(f,t);const r=await rpc("ext_plan_actual",{p_tok:S.tok,p_from:new Date(f).toISOString(),p_to:new Date(t).toISOString()});
-    if(!r.ok)return toast("ดึงข้อมูลไม่สำเร็จ: "+r.error);S.act={f,t,lots:r.lots||[],par:r.par||[],days:r.days||[],segs:r.segs||[]};summary();status();toast(`ดึงข้อมูลจริงแล้ว (${(r.lots||[]).length} lot)`)}finally{$("#sLoad").disabled=false}}
-{const d=x=>{const z=new Date(x-8*H);return z.getFullYear()+"-"+pad(z.getMonth()+1)+"-"+pad(z.getDate())};$("#sF").value=d(S.vs);$("#sT").value=d(Date.now())}
+    if(!r.ok)return toast("ดึงข้อมูลไม่สำเร็จ: "+r.error);S.act={f,t,at:Date.now(),lots:r.lots||[],par:r.par||[],days:r.days||[],segs:r.segs||[]};summary();status();$("#sAt").textContent="ข้อมูลจริง ณ "+fdt(S.act.at);toast(`ดึงข้อมูลจริงแล้ว (${(r.lots||[]).length} lot)`)}finally{$("#sLoad").disabled=false}}
+const pdD=x=>{const z=new Date(x-8*H);return z.getFullYear()+"-"+pad(z.getMonth()+1)+"-"+pad(z.getDate())};$("#sF").value=pdD(S.vs);$("#sT").value=S.sTd=pdD(Date.now());
 $("#sLoad").onclick=loadActual;
-["#sF","#sT"].forEach(id=>$(id).onchange=summary);
+// ข้อมูลจริงอัปเดตเอง: เปลี่ยนช่วงวัน = ดึงใหม่ · เปิดแท็บสรุป/กลับมาที่แท็บ ถ้าข้อมูลเก่ากว่า 3 นาที (ช่วงที่รวมวันนี้) = ดึงใหม่ · ไม่ poll
+const actStale=()=>{const [f,t]=sumRange();return !S.act||S.act.f!==f||S.act.t!==t||(t>Date.now()-24*H&&Date.now()-S.act.at>3*60e3)};
+const actAuto=()=>{const td=pdD(Date.now());if($("#sT").value===S.sTd&&td!==S.sTd){$("#sT").value=S.sTd=td;summary()}if(!$("#vSum").hidden&&!$("#sLoad").disabled&&actStale())loadActual()};
+["#sF","#sT"].forEach(id=>$(id).onchange=()=>{summary();actAuto()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)actAuto()});
 document.querySelectorAll(".tabs button").forEach(x=>x.onclick=()=>{document.querySelectorAll(".tabs button").forEach(y=>y.classList.toggle("on",y===x));
-  const t=x.dataset.t;$("#vPlan").hidden=t!=="plan";$("#vBat").hidden=t!=="bat";$("#vSum").hidden=t!=="sum";if(t==="sum"){summary();if(!S.act)loadActual()}if(t==="bat")batch()});
+  const t=x.dataset.t;$("#vPlan").hidden=t!=="plan";$("#vBat").hidden=t!=="bat";$("#vSum").hidden=t!=="sum";if(t==="sum"){summary();actAuto()}if(t==="bat")batch()});
 $("#theme").onclick=()=>{const r=document.documentElement,d=r.dataset.theme!=="dark";r.dataset.theme=d?"dark":"light";$("#theme").textContent=d?"โหมดสว่าง":"โหมดมืด"};
 const SB={URL:"https://kdytxuufvigwjccebrki.supabase.co",KEY:"sb_publishable_IYCMIaN7tJleWINprA42CQ_dX10sXFF"};
 async function rpc(fn,body){let r;try{r=await fetch(SB.URL+"/rest/v1/rpc/"+fn,{method:"POST",cache:"no-store",headers:{apikey:SB.KEY,Authorization:"Bearer "+SB.KEY,"Content-Type":"application/json"},body:JSON.stringify(body||{})})}
@@ -677,7 +682,7 @@ async function start(){const q=new URLSearchParams(location.search),tk=q.get("hu
   ingest(r.plans,a,b);fix();baseline();side();gantt();$("#gate").hidden=true}
 start();
 // เวอร์ชันใหม่: เช็คหน้าเว็บตัวเองตอนเปิด/กลับมาที่แท็บ → ขึ้นแถบให้กดโหลดใหม่ (ไม่ต้องจำกด F5)
-const EP_BUILD="202611301044";let epChk=0;
+const EP_BUILD="202611301110";let epChk=0;
 async function chkVer(){if(Date.now()-epChk<5*60e3)return;epChk=Date.now();try{const h=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(),m=h.match(/const EP_BUILD="([0-9]+)"/);
   if(m&&m[1]!==EP_BUILD&&!$("#verbar")){const d=document.createElement("div");d.id="verbar";d.style.cssText="position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:50;background:#FAAA20;color:#2E2E2E;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 4px 14px #0004;cursor:pointer";
     d.textContent="มีเวอร์ชันใหม่ · แตะเพื่อโหลดใหม่"+(changed().length?" (บันทึกแผนก่อน)":"");d.onclick=()=>{if(!S.ro&&changed().length)return toast("บันทึกแผนก่อนโหลดใหม่");location.replace(location.pathname+"?v="+m[1])};document.body.appendChild(d)}}catch(e){}}
