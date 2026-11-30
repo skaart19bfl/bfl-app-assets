@@ -55,7 +55,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
 .glab .ex b{display:grid;place-items:center;background:#BDD7EE;color:#162C9A;font-size:14px}
 .glab .ex span{font-size:11px;display:grid;grid-template-rows:1fr 1fr;align-items:center;padding-left:6px;color:var(--mut)}
 .gscroll{overflow-x:auto;overflow-y:hidden}
-#g{position:relative;user-select:none;touch-action:pan-y}
+#g{position:relative;user-select:none;touch-action:pan-x pan-y}#g .blk{touch-action:none}
 .dh,.hh{position:absolute;display:flex;align-items:center;font-size:12px;border-right:1px solid var(--line);white-space:nowrap}
 .dh{top:0;height:26px;background:var(--laneB);font-weight:700;padding-left:6px}
 .hh{top:26px;height:24px;justify-content:center;color:var(--mut);background:var(--card);border-bottom:1px solid var(--line)}
@@ -109,7 +109,7 @@ th{font-size:12px;color:var(--mut);font-weight:600;background:var(--bg)}td.n{tex
 .ppop button.on,.ppop button:hover{background:var(--bg)}.ppop .gh{font-size:11px;color:var(--mut);padding:6px 10px 2px;font-weight:600}
 #rtpop button{min-height:36px;padding:6px 10px}#rtpop .r1 i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:6px;vertical-align:0}.ppop .mono{font-size:12px;color:var(--mut);white-space:nowrap}.ppop .cap{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
 .ppsel{margin-top:6px;border:1px solid var(--blue);border-radius:8px;padding:6px 10px;font-size:12px;background:var(--bg)}.ppsel b{font-size:14px;display:block}
-.cgw{display:grid;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}.cglab{border-right:1px solid var(--line);font-size:12px}
+@media(max-width:600px){.cgw{--lw:84px}.cglab>div:not(:first-child){padding-left:6px}}.cgw{display:grid;width:max-content;border:1px solid var(--line);border-radius:8px;overflow:clip;background:var(--card)}.cglab{border-right:1px solid var(--line);font-size:12px;position:sticky;left:0;z-index:3;background:var(--card)}.cgst{flex-wrap:wrap}
 .cglab>div:not(:first-child){height:30px;display:flex;align-items:center;padding-left:8px;font-weight:700;border-top:1px solid var(--line);white-space:nowrap}.cglab .act{background:var(--bg);font-weight:500;color:var(--mut)}
 .cgt{position:relative}.cgh{position:absolute;top:0;height:24px;font-size:11px;color:var(--mut);display:flex;align-items:center;justify-content:center;border-right:1px solid var(--line);background:var(--laneB)}
 .cgv{position:absolute;top:24px;bottom:0;width:1px;background:var(--line)}.cgv.sh{background:#B9C2D6}.cgl{position:absolute;left:0;height:30px;border-top:1px solid var(--line);background:var(--lane)}.cgl.act{background:var(--card)}
@@ -532,7 +532,7 @@ $("#bs").addEventListener("change",ev=>{const v=+ev.target.value;if(v>0){S.bs=v;
 // ---- ส่งออกเป็นรูปภาพ ----
 const dlP=window.claude&&claude.use?claude.use("downloads").catch(()=>null):Promise.resolve(null);
 async function exportImg(el,title,fname){if(!window.html2canvas)return toast("โหลดตัวสร้างรูปไม่สำเร็จ — ลองรีเฟรชหน้า");toast("กำลังสร้างรูป…");
-  const sc=[...el.querySelectorAll(".gscroll,.bl-row,.scroll")],old=sc.map(x=>x.style.overflow),extra=Math.max(0,...sc.map(x=>x.scrollWidth-x.clientWidth)),ow=el.style.width,W=el.offsetWidth+extra;
+  const sc=[...el.querySelectorAll(".gscroll,.bl-row,.scroll")],old=sc.map(x=>x.style.overflow),extra=Math.max(0,...sc.map(x=>x.scrollWidth-x.clientWidth)),ow=el.style.width,W=el.offsetWidth+extra+(extra?32:0);
   const cap=document.createElement("div");cap.className="captitle";cap.textContent=`${title} · ส่งออก ${fdt(Date.now())}`;el.prepend(cap);
   sc.forEach(x=>x.style.overflow="visible");el.style.width=W+"px";let cv;
   try{cv=await html2canvas(el,{scale:Math.min(2,14000/W),backgroundColor:getComputedStyle(document.body).backgroundColor,windowWidth:W+80,logging:false})}
@@ -633,7 +633,7 @@ function cmpGantt(f,t){const px=44,W=24*px,RH=30,lanes=[];EX.forEach(e=>{lanes.p
     const cur=n>d0&&n<d1,ovL=(a,b,lim)=>Math.max(0,Math.min(b,lim)-Math.max(a,d0))/H,ov=(a,b)=>ovL(a,b,d1),st=EX.map(e=>{const hp=B.some(b=>b.ext===e&&b.s<d1&&end(b)>d0),pf=B.filter(b=>b.ext===e&&b.k==="P").reduce((a,b)=>a+ov(b.s,end(b)),0),
       pr=cur?B.filter(b=>b.ext===e&&b.k==="P").reduce((a,b)=>a+ovL(b.s,end(b),n),0):pf,ar=segs.filter(s=>s[0]===e&&s[3]==="R").reduce((a,s)=>a+ov(s[1],s[2]),0),dd=ar-pr;
       return `<span>${e.replace("EXT-","Ext.")} เดินเครื่อง ${cur?`แผนถึง ${ft(n)}`:"แผน"} <b>${hp?pr.toFixed(1):"ไม่มีแผน"}</b> · จริง <b>${segs.length?ar.toFixed(1):"–"}</b> ชม.${segs.length&&hp&&(pr||ar)?` <b style="color:${dd<-0.25?"var(--red)":dd>0.25?"#2E7D32":"var(--mut)"}">(${dd>=0?"+":""}${dd.toFixed(1)})</b>`:""}${cur&&hp?` <span class="note" style="margin:0">· แผนทั้งวัน ${pf.toFixed(1)}</span>`:""}</span>`}).join("");
-    out+=`<div class="cgday"><div class="exdh">วันผลิต ${fd(d0)} (08:00) – ${fd(d1)} (08:00)<span class="cgst">${st}</span></div><div class="cgw" style="grid-template-columns:110px ${W}px"><div class="cglab"><div style="height:24px"></div>${lanes.map(([e,k])=>`<div class="${k==="act"?"act":""}">${e.replace("EXT-","Ext.")} ${k==="plan"?"แผน":"จริง"}</div>`).join("")}</div><div class="cgt" style="width:${W}px;height:${24+lanes.length*RH+1}px">${h}</div></div></div>`}
+    out+=`<div class="cgday"><div class="exdh">วันผลิต ${fd(d0)} (08:00) – ${fd(d1)} (08:00)<span class="cgst">${st}</span></div><div class="scroll"><div class="cgw" style="grid-template-columns:var(--lw,110px) ${W}px"><div class="cglab"><div style="height:24px"></div>${lanes.map(([e,k])=>`<div class="${k==="act"?"act":""}">${e.replace("EXT-","Ext.")} ${k==="plan"?"แผน":"จริง"}</div>`).join("")}</div><div class="cgt" style="width:${W}px;height:${24+lanes.length*RH+1}px">${h}</div></div></div></div>`}
   return (segs.length?"":`<p class="note" style="margin:0 0 8px">ยังไม่มีข้อมูลจริงของช่วงนี้ — กด "ดึงข้อมูล Actual" (แถว "จริง" จะว่าง)</p>`)+out
     +`<div class="legend"><span><b>สีอ่อน = แผน · สีเข้ม = จริง</b></span>${[[SGC.R,"Runtime (เดินเครื่อง / สินค้า)"],[SGC.L,"Planned-Downtime (แจ้งพร้อม · จบเบอร์ · เคลียร์ · หยุดตามแผน)"],[SGC.P,"PD-Downtime"],[SGC.M,"Machine-Downtime"],[SGC["?"],"ไม่ทราบสถานะ"]].map(([c,l])=>`<span><i style="width:22px;background:linear-gradient(90deg,${lt(c)} 50%,${c} 50%)"></i>${l}</span>`).join("")}<span>ชี้ที่บล็อกเพื่อดูเวลา · ตัวเลขในวงเล็บ = จริง − แผน</span></div>`}
 $("#cmpg").addEventListener("click",ev=>{if(ev.target.dataset.xg){const [f,t]=sumRange();exportImg($("#cmpcard"),`Gantt เทียบ แผน vs จริง ${$("#sF").value} ถึง ${$("#sT").value}`,`ExtPlan_GanttCompare_${$("#sF").value}`)}});
@@ -643,7 +643,7 @@ function summary(){const [f,t]=sumRange();if(!(t>f))return;S.cf=f;S.ct=t;
   L.filter(x=>x.b.k==="P").forEach(x=>{let best=null,bd=3*24*H;lots.forEach(l=>{if(l.used||l.x!==x.b.ext||l.p!==x.b.pid)return;const d=Math.abs(l.as-x.b.s);if(d<bd){bd=d;best=l}});if(best)best.used=true;x.lot=best});
   L.forEach(x=>x.a=actual(x.b,x.lot));const extra=lots.filter(l=>!l.used);
   $("#kpis").innerHTML=kpis(L,EX,f,t)+`<div class="card" style="grid-column:1/-1"><h3 style="margin:0 0 6px;font-size:14px">ยอดผลิตรายวัน 2 เครื่อง: แผน vs จริง (ตัน)</h3>${dayChart(L,EX,f,t)}</div>`;
-  $("#cmpg").innerHTML=`<div class="card exc" id="cmpcard"><h2 data-html2canvas-ignore>Gantt เทียบ แผน vs จริง<span class="sp" style="flex:1"></span><button class="btn g xbtn" data-xg="1" data-html2canvas-ignore>ส่งออกรูป</button></h2><div class="scroll">${cmpGantt(f,t)}</div></div>`;
+  $("#cmpg").innerHTML=`<div class="card exc" id="cmpcard"><h2 data-html2canvas-ignore>Gantt เทียบ แผน vs จริง<span class="sp" style="flex:1"></span><button class="btn g xbtn" data-xg="1" data-html2canvas-ignore>ส่งออกรูป</button></h2>${cmpGantt(f,t)}</div>`;
   $("#exc").innerHTML=(S.act&&S.act.f===f&&S.act.t===t?"":`<p class="note" style="margin:0 0 10px">ยังไม่ได้ดึงข้อมูลจริงของช่วงนี้ — กด "ดึงข้อมูล Actual"</p>`)+EX.map(e=>{const l=L.filter(x=>x.b.ext===e),ex=extra.filter(x=>x.x===e);return `<div class="card exc"><h2>${e}<span class="sp" style="flex:1"></span><button class="btn g xbtn" data-xe="${e}" data-html2canvas-ignore>ส่งออกรูป</button></h2><div class="kpis sm">${kpis(l,[e],f,t)}</div>
     <div class="exg"><div><h3>ยอดผลิตรายวัน: แผน vs จริง (ตัน)</h3>${dayChart(l,[e],f,t)}</div><div><h3>รายงาน: แผน vs จริง (ตัน)</h3>${jobChart(l)}</div></div>
     <div class="exg" style="margin-top:14px"><div><h3>Plan vs Actual ตามเวลา</h3>${timeline(l,f,t,ex)}</div><div><h3>Pareto downtime ที่เกิด</h3>${pareto([e])}</div></div>
@@ -682,7 +682,7 @@ async function start(){const q=new URLSearchParams(location.search),tk=q.get("hu
   ingest(r.plans,a,b);fix();baseline();side();gantt();$("#gate").hidden=true}
 start();
 // เวอร์ชันใหม่: เช็คหน้าเว็บตัวเองตอนเปิด/กลับมาที่แท็บ → ขึ้นแถบให้กดโหลดใหม่ (ไม่ต้องจำกด F5)
-const EP_BUILD="202612010512";let epChk=0;
+const EP_BUILD="202612010519";let epChk=0;
 async function chkVer(){if(Date.now()-epChk<5*60e3)return;epChk=Date.now();try{const h=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(),m=h.match(/const EP_BUILD="([0-9]+)"/);
   if(m&&m[1]!==EP_BUILD&&!$("#verbar")){const d=document.createElement("div");d.id="verbar";d.style.cssText="position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:50;background:#FAAA20;color:#2E2E2E;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 4px 14px #0004;cursor:pointer";
     d.textContent="มีเวอร์ชันใหม่ · แตะเพื่อโหลดใหม่"+(changed().length?" (บันทึกแผนก่อน)":"");d.onclick=()=>{if(!S.ro&&changed().length)return toast("บันทึกแผนก่อนโหลดใหม่");location.replace(location.pathname+"?v="+m[1])};document.body.appendChild(d)}}catch(e){}}
