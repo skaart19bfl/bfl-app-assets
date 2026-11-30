@@ -109,6 +109,16 @@ th{font-size:12px;color:var(--mut);font-weight:600;background:var(--bg)}td.n{tex
 .ppop button.on,.ppop button:hover{background:var(--bg)}.ppop .gh{font-size:11px;color:var(--mut);padding:6px 10px 2px;font-weight:600}
 #rtpop button{min-height:36px;padding:6px 10px}#rtpop .r1 i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:6px;vertical-align:0}.ppop .mono{font-size:12px;color:var(--mut);white-space:nowrap}.ppop .cap{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
 .ppsel{margin-top:6px;border:1px solid var(--blue);border-radius:8px;padding:6px 10px;font-size:12px;background:var(--bg)}.ppsel b{font-size:14px;display:block}
+.dch{display:flex;gap:6px;height:230px;padding-top:6px}.dcol{flex:1;min-width:34px;display:flex;flex-direction:column;align-items:center}
+.dbars{flex:1;width:100%;display:flex;gap:3px;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line);padding-top:18px}
+.dbar{width:40%;max-width:32px;position:relative;border-radius:3px 3px 0 0;min-height:1px}.dbar.pl{background:#9DB2E6}
+.dbar span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap;color:var(--ink);padding-bottom:1px}
+.dch.dense .dbar span{display:none}.dlab{font-size:12px;margin-top:4px;white-space:nowrap}.dpc{font-size:12px;font-weight:700;white-space:nowrap}
+.jrow{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 112px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.jl b{display:block;font-size:13px}.jl span{display:block;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jt{position:relative;height:26px;background:var(--bg);border-radius:4px}.jp{position:absolute;left:0;top:0;bottom:0;background:#C9D5F2;border:1px solid #9DB2E6;border-radius:4px}
+.ja{position:absolute;left:0;top:7px;height:12px;border-radius:3px}.jv{font-size:12px;text-align:right;line-height:1.3;white-space:nowrap}.jv b{font-size:14px}
+.stbl td{vertical-align:middle}.stbl .note{margin:0}.pbar{display:inline-block;width:60px;height:8px;background:var(--bg);border-radius:4px;overflow:hidden;vertical-align:middle;margin-right:6px}.pbar>span{display:block;height:8px}
 /* Plan Batch */
 .bl-lane{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:12px}
 .bl-h{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:8px 12px;background:#5B3A9B;color:#fff;font-size:14px}.bl-h b{font-size:16px}.bl-h .sp{flex:1}
@@ -565,7 +575,7 @@ function pareto(xs){const a=parOf(xs).filter(p=>p.ty!=="Planned-Downtime").map(p
     return `<div class="par${vf?" vf":""}"><span>${i+1}</span><span class="lb" title="${esc(x.p)}">${esc(short(x.p))}<i class="ty" style="background:${TY[x.t][1]}">${TY[x.t][0]}</i></span><span><div class="bar" style="width:${x.v/a[0].v*100}%;background:${TY[x.t][1]}"></div></span><span class="n">${fhm(x.v)}</span><span class="n">${x.n}</span><span class="n">${(cum/tot*100).toFixed(0)}%</span></div>`}).join("")
     +`<p class="note">ตัวหนา = กลุ่มหลักที่รวมกันถึง 80% ของเวลา DT (ควรแก้ก่อน) · รวม ${fhm(tot)} ชม.</p>`}
 function timeline(L,f,t,extra){const X=v=>Math.max(0,Math.min(100,(v-f)/(t-f)*100)),R=L.filter(x=>x.b.k==="P");let o=`<div class="ov2"><div class="tk">`;
-  for(let x=f;x<=t;x+=12*H)o+=`<span style="left:${X(x)}%;transform:translateX(${x===f?0:x+12*H>t?-100:-50}%)">${fd(x)} ${ft(x)}</span>`;
+  const stp=(t-f)>3*24*H?24*H:12*H;for(let x=f;x<=t;x+=stp)o+=`<span style="left:${X(x)}%;transform:translateX(${x===f?0:x+stp>t?-100:-50}%)">${fd(x)}${stp<24*H?" "+ft(x):""}</span>`;
   o+=`</div><div class="lbl">แผน</div><div class="r">`+R.map(x=>`<span class="pl" style="left:${X(x.b.s)}%;width:${X(end(x.b))-X(x.b.s)}%" title="${esc(name(x.b))}">${esc(c97(x.b.pid))}</span>`).join("")
   +`</div><div class="lbl">จริง (ช่วงที่ Coater บันทึก)</div><div class="r">`+R.filter(x=>x.a.as).map(x=>{const v=verdict(x.b,x.a);return `<span class="ac" style="left:${X(x.a.as)}%;width:${X(x.a.ae||Date.now())-X(x.a.as)}%;background:${v[1]}" title="${esc(name(x.b))} · ${v[0]}">${x.a.aq!=null?x.a.aq+" t":""}</span>`}).join("")
   +`</div>`+(extra.length?`<div class="lbl">นอกแผน (มีผลิตจริงแต่ไม่อยู่ในแผน)</div><div class="r">`+extra.map(l=>`<span class="ac" style="left:${X(l.as)}%;width:${X(l.last?l.ae:Date.now())-X(l.as)}%;background:#8D6E63" title="${esc(PM[l.p]?PM[l.p][1]:l.p)} lot ${esc(l.lot||"")}">${esc(c97(l.p||""))}</span>`).join("")+`</div>`:"")+`</div>`
@@ -576,17 +586,46 @@ function table(L,extra){return `<div class="scroll" style="margin-top:12px"><tab
   <td class="n">${a.rate!=null&&!a.bad?a.rate.toFixed(2)+" / "+b.cap:"–"}</td><td class="n">${b.k==="P"?fhm(dur(b))+" / "+(a.run!=null?fhm(a.run):"–"):fhm(b.d)+" / –"}</td><td class="n">${a.dt!=null?fhm(a.dt):"–"}</td>
   <td><span class="chip" style="background:${v[1]}">${v[0]}</span>${a.bad?` <span class="chip warn2" title="ชม.เดินจาก Extruder_Runtime ไม่สอดคล้องกับยอด Coater — ตรวจ Extruder_Number/เวลาที่บันทึก">ตรวจข้อมูลเวลา</span>`:""}</td></tr>`}).join("")
   +extra.map(l=>`<tr><td>${esc(c97(l.p||""))} · ${esc(PM[l.p]?PM[l.p][1]:l.p||"")} <span class="note">lot ${esc(l.lot||"")}</span></td><td>–</td><td>${fdt(l.as)} → ${l.last?fdt(l.ae):"…"}</td><td class="n">–</td><td class="n">–</td><td class="n">${l.kg!=null?(l.kg/1000).toFixed(1):"–"}</td><td class="n">–</td><td class="n">–</td><td class="n">– / ${fhm(l.run*60)}</td><td class="n">${fhm((l.pd+l.md)*60)}</td><td><span class="chip" style="background:#8D6E63">นอกแผน</span></td></tr>`).join("")+`</table></div>`}
+// ---- chart: ยอดรายวัน (แผนกระจายตามสัดส่วนเวลาของงานในวันผลิต · จริง = Coater รายวัน) และ รายงาน (แผน vs จริง) ----
+const actOK=()=>S.act&&S.act.f===S.cf&&S.act.t===S.ct,dKey=ms=>{const z=new Date(ms);return z.getFullYear()+"-"+pad(z.getMonth()+1)+"-"+pad(z.getDate())};
+const planDay=(L,xs,d0)=>L.filter(x=>x.b.k==="P"&&xs.includes(x.b.ext)).reduce((s,x)=>{const a=Math.max(x.b.s,d0),e=Math.min(end(x.b),d0+24*H);return e>a?s+x.b.q*(e-a)/(end(x.b)-x.b.s):s},0);
+const actDay=(xs,d0)=>(actOK()?S.act.days:[]).filter(r=>xs.includes(r.x)&&r.d===dKey(d0)).reduce((s,r)=>s+r.kg/1000,0);
+const pcCol=pc=>pc==null?"var(--blue)":pc>=95?"var(--ok)":pc>=80?"var(--warn)":"var(--bad)";
+function dayChart(L,xs,f,t){const ds=[];for(let d=f;d<t;d+=24*H)ds.push({d,p:planDay(L,xs,d),a:actDay(xs,d)});const mx=Math.max(1,...ds.map(x=>Math.max(x.p,x.a)));
+  const tp=ds.reduce((s,x)=>s+x.p,0),ta=ds.reduce((s,x)=>s+x.a,0),dense=ds.length>10;
+  return `<div class="dch${dense?" dense":""}">`+ds.map(x=>{const pc=x.p>0.05?x.a/x.p*100:null,c=pcCol(pc);
+    return `<div class="dcol" title="${fd(x.d)} · แผน ${x.p.toFixed(1)} t · จริง ${x.a.toFixed(1)} t"><div class="dbars"><div class="dbar pl" style="height:${x.p/mx*100}%"><span>${x.p>0.05?x.p.toFixed(1):""}</span></div><div class="dbar ac" style="height:${x.a/mx*100}%;background:${c}"><span>${x.a>0.05?x.a.toFixed(1):""}</span></div></div>
+      <div class="dlab">${fd(x.d)}</div><div class="dpc" style="color:${c}">${pc==null?(x.a>0.05?"นอกแผน":"–"):pc.toFixed(0)+"%"}</div></div>`}).join("")+`</div>
+    <div class="legend"><span><i style="background:#9DB2E6"></i>แผน (ตัน)</span><span><i style="background:var(--ok)"></i>จริง ≥ 95%</span><span><i style="background:var(--warn)"></i>80–95%</span><span><i style="background:var(--bad)"></i>&lt; 80%</span>
+    <span>รวม แผน <b>${tp.toFixed(1)}</b> t · จริง <b>${ta.toFixed(1)}</b> t · <b style="color:${pcCol(tp?ta/tp*100:null)}">${tp?(ta/tp*100).toFixed(0)+"%":"–"}</b></span></div>`}
+function jobChart(L){const R=L.filter(x=>x.b.k==="P");if(!R.length)return `<p class="note">ไม่มีงานสินค้าในช่วงนี้</p>`;const mx=Math.max(...R.map(x=>Math.max(x.b.q,x.a.aq||0)));
+  return R.map(x=>{const v=verdict(x.b,x.a),aq=x.a.aq,pc=aq!=null?aq/x.b.q*100:null;
+    return `<div class="jrow"><div class="jl" title="${esc(name(x.b))}"><b>${esc(c97(x.b.pid))}</b><span>${esc(name(x.b))}</span></div>
+      <div class="jt"><div class="jp" style="width:${x.b.q/mx*100}%"></div>${aq!=null?`<div class="ja" style="width:${aq/mx*100}%;background:${v[1]}"></div>`:""}</div>
+      <div class="jv"><b>${aq!=null?aq.toFixed(1):"–"}</b> / ${x.b.q} t<br><span style="color:${v[1]}">${pc!=null?pc.toFixed(0)+"% · ":""}${v[0]}</span></div></div>`}).join("")
+    +`<div class="legend"><span><i style="background:#C9D5F2;border:1px solid #9DB2E6"></i>แผน (ตัน)</span><span><i style="background:var(--ok)"></i>จริง Coater (สีตามสถานะ)</span></div>`}
+function simpleTable(L,extra){const R=L.filter(x=>x.b.k==="P");if(!R.length&&!extra.length)return "";
+  const tm=(p,a)=>`${ft(p)}${a?` → <b>${ft(a)}</b>`:""}`;
+  return `<div class="scroll" style="margin-top:12px"><table class="stbl"><tr><th>งาน</th><th class="n">แผน (t)</th><th class="n">จริง (t)</th><th>ทำได้</th><th>เริ่ม แผน → จริง</th><th>จบ แผน → จริง</th><th class="n">Δ จบ</th><th>สถานะ</th></tr>`
+  +R.map(({b,a})=>{const v=verdict(b,a),pc=a.aq!=null?a.aq/b.q*100:null,de=a.ae?Math.round((a.ae-end(b))/MN):null;
+    return `<tr><td><b>${esc(c97(b.pid))}</b><br><span class="note">${esc(name(b))}</span></td><td class="n">${b.q}</td><td class="n"><b>${a.aq!=null?a.aq.toFixed(1):"–"}</b></td>
+      <td>${pc!=null?`<span class="pbar" style="background:linear-gradient(90deg,${({"var(--ok)":"#1E9E5A","var(--warn)":"#E08A00","var(--bad)":"#D32F2F"})[pcCol(pc)]||"#268AFA"} ${Math.min(100,pc)}%,#E3E8F2 ${Math.min(100,pc)}%)"></span><b style="color:${pcCol(pc)}">${pc.toFixed(0)}%</b>`:"–"}</td>
+      <td><span class="note">${fd(b.s)}</span> ${tm(b.s,a.as)}</td><td><span class="note">${fd(end(b))}</span> ${tm(end(b),a.ae)}</td>
+      <td class="n" style="color:${de==null?"inherit":de>120?"var(--warn)":"var(--ok)"}">${de===null?"–":(de>0?"+":de<0?"−":"")+fhm(Math.abs(de))}</td><td><span class="chip" style="background:${v[1]}">${v[0]}</span>${a.bad?` <span class="chip warn2">ตรวจข้อมูลเวลา</span>`:""}</td></tr>`}).join("")
+  +extra.map(l=>`<tr><td><b>${esc(c97(l.p||""))}</b><br><span class="note">${esc(PM[l.p]?PM[l.p][1]:l.p||"")} · lot ${esc(l.lot||"")}</span></td><td class="n">–</td><td class="n"><b>${l.kg!=null?(l.kg/1000).toFixed(1):"–"}</b></td><td>–</td><td>${fdt(l.as)}</td><td>${l.last?fdt(l.ae):"…"}</td><td class="n">–</td><td><span class="chip" style="background:#8D6E63">นอกแผน</span></td></tr>`).join("")+`</table></div>`}
 function sumRange(){const f=new Date($("#sF").value+"T08:00").getTime(),t=new Date($("#sT").value+"T08:00").getTime()+24*H;return [f,t]}
 function summary(){const [f,t]=sumRange();if(!(t>f))return;S.cf=f;S.ct=t;
   const L=B.filter(b=>b.s<t&&end(b)>f).sort((a,b)=>a.s-b.s).map(b=>({b,a:null})),lots=S.act&&S.act.f===f&&S.act.t===t?S.act.lots.map(l=>Object.assign({used:false},l)):[];
   L.filter(x=>x.b.k==="P").forEach(x=>{let best=null,bd=3*24*H;lots.forEach(l=>{if(l.used||l.x!==x.b.ext||l.p!==x.b.pid)return;const d=Math.abs(l.as-x.b.s);if(d<bd){bd=d;best=l}});if(best)best.used=true;x.lot=best});
   L.forEach(x=>x.a=actual(x.b,x.lot));const extra=lots.filter(l=>!l.used);
-  $("#kpis").innerHTML=kpis(L,EX,f,t);
+  $("#kpis").innerHTML=kpis(L,EX,f,t)+`<div class="card" style="grid-column:1/-1"><h3 style="margin:0 0 6px;font-size:14px">ยอดผลิตรายวัน 2 เครื่อง: แผน vs จริง (ตัน)</h3>${dayChart(L,EX,f,t)}</div>`;
   $("#exc").innerHTML=(S.act&&S.act.f===f&&S.act.t===t?"":`<p class="note" style="margin:0 0 10px">ยังไม่ได้ดึงข้อมูลจริงของช่วงนี้ — กด "ดึงข้อมูล Actual"</p>`)+EX.map(e=>{const l=L.filter(x=>x.b.ext===e),ex=extra.filter(x=>x.x===e);return `<div class="card exc"><h2>${e}<span class="sp" style="flex:1"></span><button class="btn g xbtn" data-xe="${e}" data-html2canvas-ignore>ส่งออกรูป</button></h2><div class="kpis sm">${kpis(l,[e],f,t)}</div>
-    <div class="exg"><div><h3>Plan vs Actual ตามเวลา</h3>${timeline(l,f,t,ex)}</div><div><h3>Pareto downtime ที่เกิด</h3>${pareto([e])}</div></div>${table(l,ex)}</div>`}).join("")}
+    <div class="exg"><div><h3>ยอดผลิตรายวัน: แผน vs จริง (ตัน)</h3>${dayChart(l,[e],f,t)}</div><div><h3>รายงาน: แผน vs จริง (ตัน)</h3>${jobChart(l)}</div></div>
+    <div class="exg" style="margin-top:14px"><div><h3>Plan vs Actual ตามเวลา</h3>${timeline(l,f,t,ex)}</div><div><h3>Pareto downtime ที่เกิด</h3>${pareto([e])}</div></div>
+    ${simpleTable(l,ex)}<details data-html2canvas-ignore style="margin-top:8px"><summary>รายละเอียดเพิ่มเติม (Rate · ชม.เดิน · DT · หยุดตามแผน)</summary>${table(l,ex)}</details></div>`}).join("")}
 async function loadActual(){const [f,t]=sumRange();if(!(t>f)||t-f>32*24*H)return toast("เลือกช่วงไม่เกิน 31 วัน");$("#sLoad").disabled=true;toast("กำลังดึงข้อมูลจริง…");
   try{await ensure(f,t);const r=await rpc("ext_plan_actual",{p_tok:S.tok,p_from:new Date(f).toISOString(),p_to:new Date(t).toISOString()});
-    if(!r.ok)return toast("ดึงข้อมูลไม่สำเร็จ: "+r.error);S.act={f,t,lots:r.lots||[],par:r.par||[]};summary();status();toast(`ดึงข้อมูลจริงแล้ว (${(r.lots||[]).length} lot)`)}finally{$("#sLoad").disabled=false}}
+    if(!r.ok)return toast("ดึงข้อมูลไม่สำเร็จ: "+r.error);S.act={f,t,lots:r.lots||[],par:r.par||[],days:r.days||[]};summary();status();toast(`ดึงข้อมูลจริงแล้ว (${(r.lots||[]).length} lot)`)}finally{$("#sLoad").disabled=false}}
 {const d=x=>{const z=new Date(x-8*H);return z.getFullYear()+"-"+pad(z.getMonth()+1)+"-"+pad(z.getDate())};$("#sF").value=d(S.vs);$("#sT").value=d(Date.now())}
 $("#sLoad").onclick=loadActual;
 ["#sF","#sT"].forEach(id=>$(id).onchange=summary);
@@ -614,7 +653,7 @@ async function start(){const q=new URLSearchParams(location.search),tk=q.get("hu
   ingest(r.plans,a,b);fix();baseline();side();gantt();$("#gate").hidden=true}
 start();
 // เวอร์ชันใหม่: เช็คหน้าเว็บตัวเองตอนเปิด/กลับมาที่แท็บ → ขึ้นแถบให้กดโหลดใหม่ (ไม่ต้องจำกด F5)
-const EP_BUILD="202611271409";let epChk=0;
+const EP_BUILD="202611301035";let epChk=0;
 async function chkVer(){if(Date.now()-epChk<5*60e3)return;epChk=Date.now();try{const h=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(),m=h.match(/const EP_BUILD="([0-9]+)"/);
   if(m&&m[1]!==EP_BUILD&&!$("#verbar")){const d=document.createElement("div");d.id="verbar";d.style.cssText="position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:50;background:#FAAA20;color:#2E2E2E;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 4px 14px #0004;cursor:pointer";
     d.textContent="มีเวอร์ชันใหม่ · แตะเพื่อโหลดใหม่"+(changed().length?" (บันทึกแผนก่อน)":"");d.onclick=()=>{if(!S.ro&&changed().length)return toast("บันทึกแผนก่อนโหลดใหม่");location.replace(location.pathname+"?v="+m[1])};document.body.appendChild(d)}}catch(e){}}
