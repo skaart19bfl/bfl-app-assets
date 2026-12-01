@@ -65,7 +65,7 @@
   setTimeout(check, 4000);
   setInterval(function () { if (!document.hidden) check(); }, 60 * 60e3);   // F1: hourly (every gated call is checked anyway)
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - G.last > 30 * 60e3) check(); });
-})('prod-sa', 2026120110);</script><script>(function () { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
+})('prod-sa', 2026120111);</script><script>(function () { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
   var W = window, g = W.__stampGuard;
   if (!g) {
     g = W.__stampGuard = { every: 30e3, idle: 10 * 60e3, slow: 5 * 60e3, touch: Date.now(), last: {}, memo: {}, f0: W.fetch };
@@ -1729,7 +1729,7 @@ const bfTable = (L, withLot) => '<table><thead><tr><th>เวลา</th>' + (wit
 // Pictures: Edge Function pd-img (Supabase Storage bucket pd-img · factory server: its own disk) → Image_FileID = 'sb:pd-img/…'.
 //   Anything fails → the save goes to Apps Script with the picture as before (Google Drive).
 const PDX = { p: null };
-const pdOcrMode = () => LS.get('pd-ocr') || (/supabase\.co/.test(SB.URL) ? 'drive' : 'auto');
+const pdOcrMode = () => LS.get('pd-ocr') || 'auto';   // default since 1 Dec 2026 (owner); 'drive' = the old Apps Script path
 const isPdRef = (v) => /^sb:pd-img\//.test(String(v || ''));
 // picture → canvas for reading. pass 1: enlarge to ~2400 px, grey, stretch contrast (1 % / 99 %).
 // pass 2 (pass 1 did not add up): ~1600 px and the long table lines wiped out (they hide the first row under the header line).
