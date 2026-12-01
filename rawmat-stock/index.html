@@ -3663,7 +3663,7 @@ function pyWaitTxt(o) { // ชุดที่ถุงยังไม่คร�
 }
 const pyStoreTag = (l) => `<span class="tag" style="${l.store === 'PY-PC' ? 'background:#fdeee3;color:#c2410c' : ''}">${esc(l.store || 'PY')}</span>${l.doc && l.doc !== 'BFL' ? ` <span class="tag" title="เอกสาร">📄 ${esc(l.doc)}</span>` : ''}`;
 const PY_OST = { OPEN: 'เปิด', DONE: 'เทครบ', CLOSED: 'ปิดแล้ว', VOID: 'ยกเลิก' };
-const PY_MT = { RECEIVE: 'รับเข้า', BAG: 'ใส่ถุงรวม', UNBAG: 'ออกจากถุง', ISSUE: 'เบิก', POUR: 'เท', RETURN: 'ส่งคืน', RETURN_RECV: 'รับคืน', SCRAP: 'ไม่รับคืน', LOT_VOID: 'ยกเลิก Lot', VOID: 'ยกเลิกรายการ', XFER: 'จ่ายออก / เบิก PF' };
+const PY_MT = { RECEIVE: 'รับเข้า', BAG: 'ใส่ถุงรวม', UNBAG: 'ออกจากถุง', ISSUE: 'เบิก', POUR: 'เท', RETURN: 'ส่งคืน', RETURN_RECV: 'รับคืน', SCRAP: 'ไม่รับคืน', LOT_VOID: 'ยกเลิก Lot', VOID: 'ยกเลิกรายการ', XFER: 'จ่ายออก / เบิก PF', RETURN_MAN: 'รับคืน (เลือกรายการ)' };
 const PY_MODE = [['issue', 'เบิก'], ['pour', 'เท'], ['return', 'คืน']];
 const PY_IDS = ['pyhome', 'pyrecv', 'pyret', 'pyxfer', 'pyorder', 'pypf', 'pyscan', 'pyforms', 'pymaster', 'pyhelp'];
 const PY_HELP_SEC = { pyhome: 'stock', pyrecv: 'recv', pyret: 'ret', pyorder: 'order', pyscan: 'scan', pyforms: 'forms', pymaster: 'master', pyxfer: 'xfer' }; // หน้าจอ → หัวข้อในคู่มือ
@@ -3683,11 +3683,11 @@ S.py = {
   data: null, loading: false, err: '', master: null, mLoading: false, init: false,
   q: '', mode: 'issue', doc: '', last: null, hist: [], cx: { id: '', reason: '' },
   rv: { item: '', iq: '', lot: '', sets: '', kg: '', note: '', bag: true, formula: '', product: '', done: null, locs: [{ loc: '', qty: '' }], store: 'PY', doc: 'BFL', docSet: false, bags: 1, bkg: [], pcl: '' },
-  xf: { q: '', lot: '', seqs: '', cart: [], note: '', last: null, done: '', cx: '', cxr: '', find: '' }, hs: '', hv: 'stock', hl: { from: '', to: '', lots: null, loading: false, err: '' }, ho: (() => { try { return localStorage.getItem('py.ho') || 'new'; } catch (e) { return 'new'; } })(),
+  xf: { q: '', lot: '', seqs: '', cart: [], note: '', last: null, done: '', cx: '', cxr: '', find: '', food: {} }, hs: '', hv: 'stock', hl: { from: '', to: '', lots: null, loading: false, err: '' }, ho: (() => { try { return localStorage.getItem('py.ho') || 'new'; } catch (e) { return 'new'; } })(),
   bg: { formula: '', product: '', type: 'MIXER', lot: '', qty: '', lines: [], open: false },
   od: { q: '', lots: null, lotsLoading: false, sel: null, batches: '', lines: [], iq: '', note: '' },
   oa: { doc: '', kind: '', reason: '', batches: '' }, ov: { doc: '', data: null, cx: '', reason: '' },
-  rr: { q: '', last: null, scrap: '', reason: '', log: null, cx: '', cxr: '', loc: null, ul: {} }, hq: '',
+  rr: { q: '', last: null, scrap: '', reason: '', log: null, cx: '', cxr: '', loc: null, ul: {}, mc: null, mf: '', mq: '', sel: {}, mst: '', mloc: '', mpcl: '', mnote: '', mdone: null }, hq: '',
   ms: { q: '', only: '', f: null },
   lp: { lot: '', seqs: '' }, mv: { lot: '', bag: '', seqs: '', to: '' }, le: { lot: '', kg: '', reason: '', store: '', doc: '', bkg: [] }, lc: { lot: '', reason: '' }, bv: { bag: '', reason: '' },
   pf: { q: '', lot: '', seqs: '', cart: [], note: '', plot: '', last: null, done: '', cx: '', cxr: '', find: '', plots: null }, hk: '',
@@ -3710,11 +3710,12 @@ async function loadPYOrders() { // Lot การผลิต 30 วันล่�
   o.lotsLoading = false; render();
 }
 async function loadPYPfLots() { try { const r = await rpc('rm_py_prod_lots', { p_token: S.tok, p: { q: '', days: 30 } }); S.py.pf.plots = (r.lots || []).filter((l) => String(l.state || '').toLowerCase() !== 'finished'); } catch (e) { S.py.pf.plots = []; } render(); }
-async function loadPYRetLog() { try { const r = await rpc('rm_py_log', { p_token: S.tok, p: { types: ['RETURN_RECV', 'SCRAP'] } }); S.py.rr.log = r.rows; } catch (e) { S.toast = e.message; S.toastErr = true; } render(); }
+async function loadPYRetCands() { try { const r = await rpc('rm_py_ret_cands', { p_token: S.tok, p: {} }); S.py.rr.mc = r.units || []; const ok = new Set(S.py.rr.mc.map((u) => u.unit)); Object.keys(S.py.rr.sel).forEach((k) => { if (!ok.has(k)) delete S.py.rr.sel[k]; }); } catch (e) { S.py.rr.mc = []; S.toast = e.message; S.toastErr = true; } render(); }
+async function loadPYRetLog() { try { const r = await rpc('rm_py_log', { p_token: S.tok, p: { types: ['RETURN_RECV', 'SCRAP', 'RETURN_MAN'] } }); S.py.rr.log = r.rows; } catch (e) { S.toast = e.message; S.toastErr = true; } render(); }
 function pyOnScreen(sc) { // เปิดหน้าจอ PY: โหลดข้อมูลที่หน้านั้นใช้
   loadPY(); if (['pyrecv', 'pyorder', 'pymaster'].includes(sc)) loadPYMaster();
   if (sc === 'pyorder' && !S.py.od.lots) loadPYOrders();
-  if (sc === 'pyret') loadPYRetLog();
+  if (sc === 'pyret') { loadPYRetLog(); loadPYRetCands(); }
   if (sc === 'pyforms') pyDocCfg(true).then(render);
   if (sc === 'pypf' && !S.py.pf.plots) loadPYPfLots();
   if (sc === 'pyscan' || sc === 'pyret' || sc === 'pyxfer' || sc === 'pypf') setTimeout(pyFocus, 50);
@@ -3912,7 +3913,7 @@ function viewPyHome() {
         <button type="button" class="sm" data-py="ledo" ${(le.bkg.length ? le.bkg.every((x) => num(x) > 0) : num(le.kg) > 0) && le.reason.trim().length >= 3 && !S.busy ? '' : 'disabled'}>บันทึก</button><button type="button" class="ghost sm" data-py="leopen" data-lot="">ปิด</button></div></td></tr>`
       : lc.lot === l.lot ? `<tr><td colspan="8"><div class="chips">ยกเลิกทั้ง Lot · เหตุผล <input data-bind="py.lc.reason" value="${esc(lc.reason)}" style="width:220px" maxlength="200">
         <button type="button" class="sm" data-py="lcdo" ${lc.reason.trim().length >= 3 && !S.busy ? '' : 'disabled'}>ยืนยันยกเลิก</button><button type="button" class="ghost sm" data-py="lcopen" data-lot="">ปิด</button></div></td></tr>` : '';
-    return `<tr><td class="mono" style="color:var(--ink)">${esc(l.lot)}</td><td><b class="mono" style="color:var(--ink)">${esc(pyShort(l.item))}</b> ${pyStoreTag(l)}${l.knd === 'PF' ? PY_PF_TAG : ''}${pyBagTag(l.nbags)}<span class="muted smt" style="display:block">${esc(l.name)}${l.oc ? ' · Odoo ' + esc(l.oc) : ''}</span>${l.locs && l.locs.length ? `<span style="display:block;margin-top:2px">${pyLocsTxt(l.locs)}</span>` : ''}</td><td>${dmy(l.mfg)}</td><td class="num">${pyKg(l.kg)}</td>
+    return `<tr><td class="mono" style="color:var(--ink)">${esc(l.lot)}</td><td><b class="mono" style="color:var(--ink)">${esc(pyShort(l.item))}</b> ${pyStoreTag(l)}${l.knd === 'PF' ? PY_PF_TAG : ''}${l.par ? ` <span class="tag" title="Lot ย่อยจากรับคืนเข้าคลังอื่น">Lot ย่อยของ ${esc(l.par)}</span>` : ''}${pyBagTag(l.nbags)}<span class="muted smt" style="display:block">${esc(l.name)}${l.oc ? ' · Odoo ' + esc(l.oc) : ''}</span>${l.locs && l.locs.length ? `<span style="display:block;margin-top:2px">${pyLocsTxt(l.locs)}</span>` : ''}</td><td>${dmy(l.mfg)}</td><td class="num">${pyKg(l.kg)}</td>
       <td class="num"><b>${l.py}</b> / ${l.sets}${l.out ? `<span class="muted smt" style="display:block">จ่ายออก ${l.out}</span>` : ''}</td><td class="num">${l.is || ''}</td><td class="num">${l.rt || ''}</td><td>${act}</td></tr>${form}`; }).join('');
   const bv = P.bv;
   const bags = (D0.bags || []).map((b) => `<div class="lrow" style="flex-wrap:wrap;gap:8px"><span style="flex:1 1 260px"><b class="mono">${esc(b.bag)}</b> · ${esc(b.formula || '')} · ${esc(b.product || '')} · ${esc(b.type)}
@@ -3986,6 +3987,41 @@ function viewPyRecv() {
       <div><button type="button" data-py="bgdo" ${bg.lines.length && !S.busy ? '' : 'disabled'}>สร้างถุงรวม</button></div></div></details>`;
 }
 
+// ===== รับคืนแบบเลือกรายการ (ผู้ใช้ 1 ธ.ค.): BFL เบิกแล้วยังไม่เท · BFL-PC จ่ายออก (PYT) · กลิ่นผงเบิกโค้ทติ้ง (PFO) → คลัง PY / PY-PC ที่เลือก
+// คลังตรงกับ Lot ต้นทาง → กลับ Lot เดิม · คลังต่าง → Lot ย่อย <Lot>~R1 (ต้องพิมพ์ป้าย -04 ใหม่ ป้ายเดิมสแกนไม่ได้)
+const PY_RSRC = { BFL: 'BFL เบิกแล้วยังไม่เท', 'BFL-PC': 'จ่ายออก BFL-PC', PF: 'กลิ่นผงเบิกโค้ทติ้ง' };
+function pyRetManualCard() {
+  const R = S.py.rr; const C = R.mc;
+  const head = '<div class="fc"><h2 style="margin:0">รับคืนแบบเลือกรายการ</h2><button type="button" class="ghost sm" data-py="rmreload">⟳ โหลดรายการ</button></div>';
+  if (!C) return `<div class="card">${head}<p class="muted smt">กำลังโหลด…</p></div>`;
+  const q = R.mq.trim().toUpperCase();
+  const list = C.filter((u) => (!R.mf || u.src === R.mf) && (!q || [u.lot, u.item, u.ref, u.plot, u.name].some((v) => String(v || '').toUpperCase().includes(q))));
+  const groups = []; const gi = {}; list.forEach((u) => { const k = (u.ref || '') + '|' + u.lot; if (!gi[k]) { gi[k] = { ref: u.ref || '', lot: u.lot, u0: u, us: [] }; groups.push(gi[k]); } gi[k].us.push(u); });
+  const selU = C.filter((u) => R.sel[u.unit]); const ns = selU.length; const kg = selU.reduce((a, u) => a + Number(u.kg || 0), 0);
+  const cnt = (s) => C.filter((u) => u.src === s).length;
+  const rows = groups.map((g) => { const u0 = g.u0; const all = g.us.every((u) => R.sel[u.unit]);
+    return `<div class="lrow" style="flex-wrap:wrap;gap:6px;align-items:flex-start"><span style="flex:1 1 260px"><b class="mono">${esc(g.lot)}</b> · ${esc(pyShort(u0.item))}${u0.knd === 'PF' ? PY_PF_TAG : ''} <span class="tag">${esc(u0.store)}</span><span class="muted smt" style="display:block">${esc(PY_RSRC[u0.src] || u0.src)} · ใบ ${esc(g.ref || '–')}${u0.plot ? ' · Lot การผลิต ' + esc(u0.plot) : ''} · ${dtm(u0.at)} · ${pyKg(u0.kg)} กก./ชุด</span></span>
+      <span class="chips" style="flex:2 1 300px"><button type="button" class="ghost sm" data-py="rmgrp" data-ref="${esc(g.ref)}" data-lot="${esc(g.lot)}">${all ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด'} (${g.us.length})</button>${g.us.map((u) => `<button type="button" class="tg" aria-pressed="${!!R.sel[u.unit]}" data-py="rmu" data-unit="${u.unit}">#${u.seq}</button>`).join('')}</span></div>`; }).join('');
+  // คลังที่เลือกต่างจากคลังของ Lot → จะแยก Lot ย่อย
+  const diff = R.mst ? [...new Set(selU.filter((u) => u.store !== R.mst).map((u) => u.lot))] : [];
+  const needPcl = R.mst === 'PY-PC' && selU.some((u) => u.store !== 'PY-PC' && !u.pcl && u.knd !== 'PF');
+  const D = R.mdone; const moved = D ? (() => { const m = {}; (D.units || []).filter((x) => x.moved).forEach((x) => { (m[x.lot] = m[x.lot] || []).push(x.seq); }); return Object.entries(m); })() : [];
+  const done = D ? `<div class="msg" style="font-size:16px">✓ รับคืน ${D.sets} ชุด เข้าคลัง ${esc(D.store)} แล้ว${moved.length ? ' · มีชุดย้ายเข้า Lot ใหม่ ต้องพิมพ์ป้าย -04 ใหม่ (ทิ้งป้ายเดิม):' : ''}
+      ${moved.length ? `<div class="chips" style="margin-top:6px">${moved.map(([l, ss]) => `<button type="button" class="sm" data-py="rmlab" data-lot="${esc(l)}" data-seqs="${ss.join(',')}">🖨 ป้าย -04 ${esc(l)} ชุดที่ ${esc(pyRange(ss.join(',')))}</button>`).join('')}</div>` : ''}
+      <div style="margin-top:6px"><button type="button" class="ghost sm" data-py="rmdoneclose">ปิด</button></div></div>` : '';
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px">${head}
+    <p class="muted smt" style="margin:0">ของที่ไม่ได้สแกนคืน: ชุดที่เบิกไปผลิตแล้วยังไม่เท (BFL) · ชุดที่จ่ายออก BFL-PC · กลิ่นผงที่เบิกไปโค้ทติ้ง (ย้อนหลัง ${60} วัน) — เลือกชุด → เลือกคลังและที่จัดเก็บ → รับคืน</p>${done}
+    <div class="chips">${[['', 'ทั้งหมด ' + C.length], ['BFL', 'BFL ยังไม่เท ' + cnt('BFL')], ['BFL-PC', 'จ่ายออก BFL-PC ' + cnt('BFL-PC')], ['PF', 'กลิ่นผง ' + cnt('PF')]].map(([v, t]) => `<button type="button" class="tg" aria-pressed="${R.mf === v}" data-set="py.rr.mf" data-val="${v}">${t}</button>`).join('')}
+      <input data-bind="py.rr.mq" value="${esc(R.mq)}" placeholder="🔍 Lot / รหัสชุด / เลขใบ / Lot การผลิต" style="flex:1 1 220px"></div>
+    ${rows || '<p class="muted smt">ไม่มีรายการ</p>'}
+    <div class="card" style="margin:0;border-color:var(--blue);display:flex;flex-direction:column;gap:8px"><div class="fc"><b>เลือกแล้ว ${ns} ชุด${ns ? ' · ' + pyKg(kg) + ' กก.' : ''}</b>${ns ? '<button type="button" class="ghost sm" data-py="rmclr">ล้างที่เลือก</button>' : ''}</div>
+      <div class="chips">รับคืนเข้าคลัง ${['PY', 'PY-PC'].map((v) => `<button type="button" class="tg" aria-pressed="${R.mst === v}" data-set="py.rr.mst" data-val="${v}">${v}</button>`).join('')}
+        ที่จัดเก็บ <select data-bind="py.rr.mloc" style="width:200px">${pyLocOpts(R.mloc || '', 'ที่เดิมของชุด')}</select></div>
+      ${diff.length ? `<div class="msg" style="font-size:14px;background:#fff8e1;border-color:#f0c36d;color:#7a5200">⚠ ${esc(diff.join(', '))} ไม่ได้อยู่คลัง ${esc(R.mst)} → ชุดที่เลือกจะย้ายไป Lot ในคลัง ${esc(R.mst)} (ถ้ายังไม่มี ระบบสร้าง Lot ย่อย …~R1 · เอกสารตาม Lot เดิม) · ต้องพิมพ์ป้าย -04 ใหม่หลังรับคืน</div>` : ''}
+      ${needPcl ? `<div class="chips">Lot รับเข้า BFL-PC <input data-bind="py.rr.mpcl" value="${esc(R.mpcl)}" maxlength="40" placeholder="ต้องใส่ถ้า Lot ยังไม่มี" style="width:200px;text-transform:uppercase"><span class="muted smt">ใช้กับ Lot ย่อยที่สร้างในคลัง PY-PC</span></div>` : ''}
+      <div class="chips">หมายเหตุ <input data-bind="py.rr.mnote" value="${esc(R.mnote)}" maxlength="200" placeholder="เช่น BFL-PC ส่งคืนเหลือใช้" style="flex:1 1 240px"></div>
+      <div><button type="button" data-py="rmdo" ${ns && R.mst && !S.busy ? '' : 'disabled'}>รับคืน ${ns} ชุด → คลัง ${esc(R.mst || '?')}</button></div></div></div>`;
+}
 // ===== หน้า: รับคืน (จัดเตรียมพรีมิกซ์) =====
 function viewPyRet() {
   const R = S.py.rr; const D0 = S.py.data; if (!D0) return pyHead('รับคืนชุดสารเสริม') + pyLoading();
@@ -3996,11 +4032,11 @@ function viewPyRet() {
       <span class="chips">${R.scrap === u.unit ? `<input data-bind="py.rr.reason" value="${esc(R.reason)}" placeholder="เหตุผลที่ไม่รับ" style="width:170px" maxlength="200"><button type="button" class="sm" data-py="rrscrap" data-unit="${u.unit}" ${R.reason.trim().length >= 3 && !S.busy ? '' : 'disabled'}>ยืนยันไม่รับคืน</button><button type="button" class="ghost sm" data-py="rrscrapopen" data-unit="">ปิด</button>`
         : `<select data-bind="py.rr.ul.${u.unit}" style="width:170px">${pyLocOpts(R.ul[u.unit] !== undefined ? R.ul[u.unit] : R.loc || '', 'ที่เดิม')}</select><button type="button" class="sm" data-py="rrok" data-unit="${u.unit}" ${S.busy ? 'disabled' : ''}>รับคืนเข้า PY</button><button type="button" class="ghost sm" data-py="rrscrapopen" data-unit="${u.unit}">ไม่รับ</button>`}</span></div>`).join('');
   const log = (R.log || []).filter((x) => x.type !== 'VOID');
-  return pyHead('รับคืนชุดสารเสริม', 'ฝ่ายผลิตสแกนคืนแล้ว → ตรวจยอดและรับคืนเข้า Lot เดิม · วางที่จุดรับคืนก่อน แล้วค่อยย้ายเข้าที่จัดเก็บ (ชุดที่รับคืนออกจากถุงรวม)')
+  return pyHead('รับคืนชุดสารเสริม', 'ฝ่ายผลิตสแกนคืนแล้ว → ตรวจยอดและรับคืนเข้า Lot เดิม · ของที่ไม่ได้สแกนคืน (BFL / BFL-PC / กลิ่นผง) ใช้ส่วน รับคืนแบบเลือกรายการ · วางที่จุดรับคืนก่อน แล้วค่อยย้ายเข้าที่จัดเก็บ (ชุดที่รับคืนออกจากถุงรวม)')
     + `<div class="card" style="display:flex;flex-direction:column;gap:10px;border-color:var(--blue)">
       <div class="chips">วางคืนที่ <select data-bind="py.rr.loc" style="width:220px">${pyLocOpts(R.loc || '', 'ที่เดิมของชุด')}</select><span class="muted smt">สแกนป้ายถุง (-05) = รับคืนทุกชุดในถุงที่รอรับคืน · ไม่รับคืนให้เลือกทีละชุดด้านล่าง</span></div>
       <div class="chips"><input data-bind="py.rr.q" id="pyrq" value="${esc(R.q)}" placeholder="สแกนป้ายชุด (-04) หรือป้ายถุง (-05) เพื่อรับคืน" autocomplete="off" style="flex:1 1 240px;font-size:18px;padding:10px"><button type="button" data-cam="py">📷 สแกน</button></div>${last}</div>
-    <div class="card"><h2 style="margin-top:0">รอรับคืน ${rt.length} ชุด</h2>${rows || '<p class="muted smt">ไม่มีชุดรอรับคืน</p>'}</div>
+    <div class="card"><h2 style="margin-top:0">รอรับคืน ${rt.length} ชุด</h2>${rows || '<p class="muted smt">ไม่มีชุดรอรับคืน</p>'}</div>${pyRetManualCard()}
     <div class="card"><h2 style="margin-top:0">รับคืนวันนี้</h2>${log.length ? log.map((x) => `<div class="lrow" style="flex-wrap:wrap;gap:8px;${x.voided ? 'text-decoration:line-through;opacity:.6' : ''}"><span style="flex:1 1 240px">${hm(x.at)} <span class="tag">${PY_MT[x.type]}</span> <span class="mono">${esc(x.lot)}</span> ชุดที่ ${x.seq} · ${esc(pyShort(x.item))}${x.reason ? ' · ' + esc(x.reason) : ''} · ${esc(x.byn || x.by)}</span>
         ${x.voided ? '<span class="tag bad">ยกเลิก</span>' : R.cx === String(x.id) ? `<span class="chips"><input data-bind="py.rr.cxr" value="${esc(R.cxr)}" placeholder="เหตุผล" style="width:150px"><button type="button" class="sm" data-py="rrcxdo" data-id="${x.id}" ${R.cxr.trim().length >= 3 && !S.busy ? '' : 'disabled'}>ยืนยันยกเลิก</button><button type="button" class="ghost sm" data-py="rrcx" data-id="">ปิด</button></span>` : `<button type="button" class="ghost sm" data-py="rrcx" data-id="${x.id}">ยกเลิก</button>`}</div>`).join('') : '<p class="muted smt">ยังไม่มีรายการ</p>'}</div>`;
 }
@@ -4026,7 +4062,7 @@ function viewPyXfer() {
         ชุดที่ <input data-bind="py.xf.seqs" value="${esc(X.seqs)}" placeholder="ว่าง = ทุกชุด · เช่น 1-10" style="width:170px"><button type="button" class="sm" data-py="xfadd" ${X.lot && !S.busy ? '' : 'disabled'}>+ เพิ่ม</button></div>
       ${lots.length ? '' : '<span class="muted smt">ยังไม่มีชุดในคลัง PY-PC — รับเข้าโดยเลือกคลัง PY-PC ที่หน้า รับเข้า PY</span>'}${last}</div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="fc"><h2 style="margin:0">รายการที่จะจ่ายออก ${n ? `· ${n} ชุด · ${pyKg(kg)} กก.` : ''}</h2>${n ? '<button type="button" class="ghost sm" data-py="xfclear">ล้างทั้งหมด</button>' : ''}</div>
-      ${gs.length ? `<div class="tw"><table><thead><tr><th>#</th><th>รหัสชุด</th><th>Lot No.</th><th>ชุดที่</th><th class="num">ชุด</th><th class="num">กก./ชุด</th><th class="num">รวม กก.</th><th></th></tr></thead><tbody>${gs.map((g, i) => `<tr><td>${i + 1}</td><td><b class="mono" style="color:var(--ink)">${esc(pyShort(g.item))}</b><span class="muted smt" style="display:block">${esc(g.name || '')}${g.oc ? ' · Odoo ' + esc(g.oc) : ''}</span></td><td class="mono">${esc(g.lot)}</td><td>${esc(pyRange(g.seqs.join(',')))}</td><td class="num"><b>${g.seqs.length}</b></td><td class="num">${pyKg(g.kg)}</td><td class="num">${pyKg(g.kg * g.seqs.length)}</td><td><button type="button" class="ghost sm" data-py="xfrm" data-lot="${esc(g.lot)}">ลบ</button></td></tr>`).join('')}</tbody></table></div>
+      ${gs.length ? `<div class="tw"><table><thead><tr><th>#</th><th>รหัสชุด</th><th>Lot No.</th><th>ชุดที่</th><th class="num">ชุด</th><th class="num">กก./ชุด</th><th class="num">รวม กก.</th><th>เบอร์อาหารที่ใช้</th><th></th></tr></thead><tbody>${gs.map((g, i) => `<tr><td>${i + 1}</td><td><b class="mono" style="color:var(--ink)">${esc(pyShort(g.item))}</b><span class="muted smt" style="display:block">${esc(g.name || '')}${g.oc ? ' · Odoo ' + esc(g.oc) : ''}</span></td><td class="mono">${esc(g.lot)}</td><td>${esc(pyRange(g.seqs.join(',')))}</td><td class="num"><b>${g.seqs.length}</b></td><td class="num">${pyKg(g.kg)}</td><td class="num">${pyKg(g.kg * g.seqs.length)}</td><td><input data-bind="py.xf.food.${esc(g.lot)}" value="${esc(X.food[g.lot] || '')}" maxlength="120" placeholder="ว่าง = ชื่อชุด" style="width:170px"></td><td><button type="button" class="ghost sm" data-py="xfrm" data-lot="${esc(g.lot)}">ลบ</button></td></tr>`).join('')}</tbody></table></div>
         <div class="chips">หมายเหตุ <input data-bind="py.xf.note" value="${esc(X.note)}" maxlength="200" placeholder="เช่น ทะเบียนรถ / ผู้รับ" style="flex:1 1 260px"></div>
         <div><button type="button" data-py="xfdo" ${n && !S.busy ? '' : 'disabled'}>ยืนยันจ่ายออก ${n} ชุด → BFL-PC</button></div>` : '<p class="muted smt">ยังไม่มีรายการ — สแกนป้าย หรือเลือก Lot ด้านบน</p>'}</div>
     <div class="card"><div class="fc"><h2 style="margin:0">ใบจ่ายออก (3 วันล่าสุด)</h2><span class="chips"><input data-bind="py.xf.find" value="${esc(X.find)}" placeholder="PYT-YYMMDD-NNN" style="width:170px"><button type="button" class="ghost sm" data-py="xfprint" data-doc="" ${X.find.trim() ? '' : 'disabled'}>🖨 พิมพ์ใบเก่า</button><button type="button" class="ghost sm" data-py="xff04" data-doc="" ${X.find.trim() ? '' : 'disabled'}>🖨 F-WI04</button></span></div>${hist || '<p class="muted smt">ยังไม่มีใบจ่ายออก</p>'}</div>`;
@@ -4042,7 +4078,7 @@ async function pyXferAdd(p) {
 }
 const pyHdrCo = (co, title, right) => `<div class="fh"><img src="${LOGO}" alt="Bluefalo"><div class="t">${esc(co)}<br>${title}</div><div class="c">${right}</div></div>`;
 // F-WI04-PSS01-01 Rev.01 ใบเบิก-คืน ฉบับ BFL-PC จากใบจ่ายออก PY-PC (ผู้ใช้ 23 พ.ย. · ตามตัวอย่าง Excel ของ BFL-PC)
-// 1 รายการ = 3 แถว: รหัส Odoo + Lot รับเข้า BFL-PC / รหัสชุด + Lot จัดเตรียม / แถวว่าง · เบอร์อาหาร = ชื่อชุด (ตัดท้าย -NA.ROUND - PRM)
+// 1 รายการ = 3 แถว: รหัส Odoo + Lot รับเข้า BFL-PC / รหัสชุด + Lot จัดเตรียม / แถวว่าง · เบอร์อาหาร = ที่กรอกตอนจ่ายออก (ผู้ใช้ 1 ธ.ค.) · ว่าง = ชื่อชุด (ตัดท้าย -NA.ROUND - PRM)
 async function pyPrintXferF04(doc) {
   let r; try { r = await rpc('rm_py_xfer_get', { p_token: S.tok, p_doc: doc }); } catch (e) { S.toast = e.message; S.toastErr = true; render(); return; }
   const X = r.xfer; const L = r.lines; if (!L.length) { S.toast = 'ใบนี้ไม่มีรายการ'; S.toastErr = true; render(); return; }
@@ -4055,7 +4091,7 @@ async function pyPrintXferF04(doc) {
   for (let p = 0; p < np; p++) { const trs = [];
     for (let j = 0; j < per; j++) { const x = L[p * per + j];
       if (!x) { trs.push(`<tr>${e12}</tr><tr>${e12}</tr><tr>${e12}</tr>`); continue; }
-      const kg = Number(x.kg); trs.push(`<tr><td class="c">/</td><td></td><td class="c">${esc(x.oc || '')}</td><td class="s">${esc(x.pcl || (x.knd === 'PF' ? x.lot : ''))}</td><td class="n">${x.n}</td><td class="n">${k23(kg)}</td><td class="n">${k23(Math.round(kg * x.n * 1000) / 1000)}</td><td></td><td class="pn" rowspan="2">${esc(nm(x))}</td><td></td><td></td><td></td></tr>`
+      const kg = Number(x.kg); trs.push(`<tr><td class="c">/</td><td></td><td class="c">${esc(x.oc || '')}</td><td class="s">${esc(x.pcl || (x.knd === 'PF' ? x.lot : ''))}</td><td class="n">${x.n}</td><td class="n">${k23(kg)}</td><td class="n">${k23(Math.round(kg * x.n * 1000) / 1000)}</td><td></td><td class="pn" rowspan="2">${esc(x.food || nm(x))}</td><td></td><td></td><td></td></tr>`
         + `<tr><td></td><td></td><td class="c">${esc(x.item)}</td><td class="s">${esc(x.lot)}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr>${e12}</tr>`); }
     pages.push(`<div class="pg landscape" style="position:relative">${css}${X.status === 'VOID' ? '<div class="xfv">ยกเลิก</div>' : ''}${pyHdrCo(co, 'ใบเบิก-คืนสารเสริม/ชุดสารเสริม', 'F-WI04-PSS01-01 Rev.01')}
       <div class="meta"><span><span class="k">วันที่</span> <span class="fill">${dce(X.day)}</span></span><span><span class="k">เวลา</span> <span class="fill">${hm(X.created_at)}</span></span><span><span class="k">หน่วยงาน</span> <span class="fill">บลูฟาโล่ เพ็ทแคร์</span></span></div>
@@ -4073,7 +4109,7 @@ async function pyPrintXfer(doc) {
   const css = `<style>.xf th{font-size:12pt;height:9mm;white-space:normal;line-height:1.1;text-align:center}.xf td{font-size:12.5pt;height:8.6mm}.xf td.nm{white-space:normal;line-height:1.05}.xf td.nm div{font-size:10.5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.xf .c{text-align:center}.xf .r{text-align:right}.xf .tot td{font-weight:700}
 .xfsg{display:flex;justify-content:space-between;margin-top:auto;padding-top:6mm;font-size:13.5pt;text-align:center;line-height:1.55}.xfv{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:80pt;color:rgba(0,0,0,.18);transform:rotate(-20deg);font-weight:700}</style>`;
   const pages = [];
-  for (let p = 0; p < np; p++) { const part = L.slice(p * per, p * per + per); const rows = part.map((x, i) => `<tr><td class="c">${p * per + i + 1}</td><td class="nm"><b>${esc(pyShort(x.item))}</b><div>${esc(x.name || '')}</div></td><td>${esc(x.oc || '')}</td><td>${esc(x.lot)}</td><td>${esc(pyRange(x.seqs))}</td><td class="c">${x.n}</td><td class="r">${pyKg(x.kg)}</td><td class="r">${pyKg(x.n * Number(x.kg))}</td></tr>`);
+  for (let p = 0; p < np; p++) { const part = L.slice(p * per, p * per + per); const rows = part.map((x, i) => `<tr><td class="c">${p * per + i + 1}</td><td class="nm"><b>${esc(pyShort(x.item))}</b><div>${esc(x.name || '')}</div>${x.food ? `<div><b>เบอร์อาหาร</b> ${esc(x.food)}</div>` : ''}</td><td>${esc(x.oc || '')}</td><td>${esc(x.lot)}</td><td>${esc(pyRange(x.seqs))}</td><td class="c">${x.n}</td><td class="r">${pyKg(x.kg)}</td><td class="r">${pyKg(x.n * Number(x.kg))}</td></tr>`);
     while (rows.length < per) rows.push('<tr>' + '<td></td>'.repeat(8) + '</tr>');
     pages.push(`<div class="pg portrait" style="position:relative">${css}${X.status === 'VOID' ? '<div class="xfv">ยกเลิก</div>' : ''}${pyHdrCo(co, X.dest === 'BFL' ? 'ใบเบิกกลิ่นผง (PF) → BFL โค้ทติ้ง' : 'ใบจ่ายออกชุดสารเสริม (PY-PC → BFL-PC)', `เลขที่ ${esc(X.doc_no)}<br>แผ่น ${p + 1}/${np}`)}
       <div class="hd"><div>วันที่ <span class="fill">${dfull(X.day)}</span></div><div>เวลา <span class="fill">${hm(X.created_at)}</span></div><div>จาก <span class="fill">${X.dest === 'BFL' ? 'คลัง PY' : 'คลัง PY-PC'} (หน่วยงานจัดเตรียมพรีมิกซ์)</span></div><div>ถึง <span class="fill">${X.dest === 'BFL' ? 'BFL · หน่วยงานโค้ทติ้ง' + (X.prod_lot ? ' · Lot การผลิต ' + esc(X.prod_lot) : '') : esc(X.dest)}</span></div><div class="w">หมายเหตุ <span class="fill">${esc(X.note || '')}${X.status === 'VOID' ? ' · ยกเลิก: ' + esc(X.void_reason || '') : ''}</span></div></div>
@@ -4499,6 +4535,15 @@ document.addEventListener('click', async (e) => {
   if (a === 'bgdo') { const bg = P.bg; pyAct('rm_py_bag_create', { p: { formula: bg.formula.trim(), product: bg.product.trim(), type: bg.type.trim() || 'MIXER', lines: bg.lines.map((x) => ({ lot: x.lot, qty: x.qty })) } },
       (r) => 'สร้างถุง ' + r.bag + ' แล้ว', (r) => { P.bg = { formula: '', product: '', type: 'MIXER', lot: '', qty: '', lines: [], open: true }; pyPrintBag(r.bag); }); return; }
   // รับคืน
+  // รับคืนแบบเลือกรายการ (ผู้ใช้ 1 ธ.ค.)
+  if (a === 'rmu') { const R = P.rr; if (R.sel[ds.unit]) delete R.sel[ds.unit]; else R.sel[ds.unit] = true; R.mdone = null; render(); return; }
+  if (a === 'rmgrp') { const R = P.rr; const us = (R.mc || []).filter((u) => (u.ref || '') === ds.ref && u.lot === ds.lot); const all = us.every((u) => R.sel[u.unit]); us.forEach((u) => { if (all) delete R.sel[u.unit]; else R.sel[u.unit] = true; }); R.mdone = null; render(); return; }
+  if (a === 'rmreload') { P.rr.mc = null; render(); loadPYRetCands(); return; }
+  if (a === 'rmclr') { P.rr.sel = {}; render(); return; }
+  if (a === 'rmdoneclose') { P.rr.mdone = null; render(); return; }
+  if (a === 'rmlab') { pyPrintLabels(ds.lot, ds.seqs || ''); return; }
+  if (a === 'rmdo') { const R = P.rr; const units = Object.keys(R.sel); pyAct('rm_py_ret_manual', { p: { units, store: R.mst, loc: R.mloc || undefined, pc_lot: R.mpcl.trim() || undefined, note: R.mnote.trim() || undefined } },
+      (r) => `รับคืน ${r.sets} ชุด เข้าคลัง ${r.store} แล้ว`, async (r) => { R.mdone = r; R.sel = {}; R.mpcl = ''; R.mnote = ''; await loadPYRetCands(); loadPYRetLog(); }); return; }
   if (a === 'rrok') { pyRetGo('', ds.unit); return; }
   if (a === 'rrscrapopen') { P.rr.scrap = ds.unit; P.rr.reason = ''; render(); return; }
   if (a === 'rrscrap') { pyAct('rm_py_return_recv', { p: { unit: ds.unit, action: 'scrap', reason: P.rr.reason.trim() } }, 'บันทึกไม่รับคืนแล้ว', async () => { P.rr.scrap = ''; await loadPYRetLog(); }); return; }
@@ -4534,8 +4579,9 @@ document.addEventListener('click', async (e) => {
   if (a === 'xfrm') { P.xf.cart = P.xf.cart.filter((u) => u.lot !== ds.lot); render(); return; }
   if (a === 'xfclear') { P.xf.cart = []; P.xf.last = null; render(); return; }
   if (a === 'xfdoneclose') { P.xf.done = ''; render(); return; }
-  if (a === 'xfdo') { const X = P.xf; pyAct('rm_py_xfer_create', { p: { units: X.cart.map((u) => u.unit), note: X.note.trim() || undefined } }, (r) => `จ่ายออก ${r.sets} ชุด · ${pyKg(r.kg)} กก. → BFL-PC แล้ว · ใบ ${r.doc}`,
-      (r) => { X.done = r.doc; X.cart = []; X.note = ''; X.last = null; S.py.master = null; }); return; }
+  if (a === 'xfdo') { const X = P.xf; const food = {}; [...new Set(X.cart.map((u) => u.lot))].forEach((l) => { const v = String(X.food[l] || '').trim(); if (v) food[l] = v; });
+    pyAct('rm_py_xfer_create', { p: { units: X.cart.map((u) => u.unit), note: X.note.trim() || undefined, food } }, (r) => `จ่ายออก ${r.sets} ชุด · ${pyKg(r.kg)} กก. → BFL-PC แล้ว · ใบ ${r.doc}`,
+      (r) => { X.done = r.doc; X.cart = []; X.note = ''; X.food = {}; X.last = null; S.py.master = null; }); return; }
   if (a === 'xff04') { const d = ds.doc || P.xf.find.trim().toUpperCase(); if (d) pyPrintXferF04(d); return; }
   if (a === 'xfprint') { const d = ds.doc || P.xf.find.trim().toUpperCase(); if (d) pyPrintXfer(d); return; }
   if (a === 'xfcx') { P.xf.cx = ds.doc || ''; P.xf.cxr = ''; render(); return; }
