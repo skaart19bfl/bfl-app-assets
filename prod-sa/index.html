@@ -65,7 +65,7 @@
   setTimeout(check, 4000);
   setInterval(function () { if (!document.hidden) check(); }, 60 * 60e3);   // F1: hourly (every gated call is checked anyway)
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - G.last > 30 * 60e3) check(); });
-})('prod-sa', 2026120105);</script><script>(function () { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
+})('prod-sa', 2026120106);</script><script>(function () { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
   var W = window, g = W.__stampGuard;
   if (!g) {
     g = W.__stampGuard = { every: 30e3, idle: 10 * 60e3, slow: 5 * 60e3, touch: Date.now(), last: {}, memo: {}, f0: W.fetch };
@@ -1772,7 +1772,7 @@ function pdReadOk(nu, r) {
   return tot > 0 && Math.abs((r.sum || 0) - tot) < 0.01 && (!h.items || h.items === r.lines.length);
 }
 async function pdRead(nu, f, how) {
-  const mode = how || pdOcrMode(), old = () => api(nu ? 'nuOcr' : 'bformOcr', { img: f.ocrImg });
+  const mode = how || pdOcrMode(), old = async () => Object.assign(await api(nu ? 'nuOcr' : 'bformOcr', { img: f.ocrImg }), { by: 'drive' });
   if (mode === 'drive') return await old();
   let r = null;
   try {
@@ -1784,6 +1784,7 @@ async function pdRead(nu, f, how) {
     if (sc(r2) > sc(r)) r = r2;
   }
   catch (e) { if (mode === 'local') throw e; console.warn('read here:', e); }
+  if (r) r.by = 'new';
   if (r && (mode === 'local' || pdReadOk(nu, r))) return r;
   try { return await old(); }
   catch (e) { if (!r) throw e; r.warn = ['อ่านในเครื่องนี้: ยอดรวมไม่ตรงกับรูป — ตรวจทุกแถวกับรูปก่อนบันทึก'].concat(r.warn || []); return r; }
@@ -2045,7 +2046,8 @@ function drawerHtml() {
     body = '<h2>บันทึกสูตร Batching</h2><span class="small muted">ถ่าย / แคปหน้าจอ AUTO START BATCH ให้เห็นทั้งตาราง → ระบบอ่านค่าให้ → ตรวจกับรูป แก้ได้ทุกช่อง → บันทึก</span>'
       + bfImgHtml(f, 'หน้าจอ Batching');
     if (f.read) {
-      body += (f.warn && f.warn.length ? '<div class="card small" style="border-color:var(--warn);background:var(--warnbg)">' + f.warn.map(esc).join('<br>') + '</div>' : '')
+      body += '<div class="small muted">อ่านโดย: <b>' + (f.readBy === 'new' ? 'ตัวอ่านแบบใหม่ (ในเครื่องนี้)' : f.readBy === 'drive' ? 'Google Drive (แบบเดิม)' : 'พิมพ์เอง') + '</b></div>'
+        + (f.warn && f.warn.length ? '<div class="card small" style="border-color:var(--warn);background:var(--warnbg)">' + f.warn.map(esc).join('<br>') + '</div>' : '')
         + (f.text ? '<details class="small"><summary class="muted" style="cursor:pointer">ข้อความที่ระบบอ่านได้จากรูป (ไว้ตรวจ)</summary><pre class="mono" style="white-space:pre-wrap;max-height:240px;overflow:auto;background:var(--well);padding:8px;border-radius:8px;margin:6px 0 0">' + esc(f.text) + '</pre></details>' : '')
         + '<label class="col" style="gap:3px"><span class="lbl">Lot ที่ใช้สูตรนี้</span><select data-in="bpid"><option value="">— เลือก —</option>' + (f.pid && !selLot ? '<option value="' + esc(f.pid) + '" selected>' + esc(H.lot || f.pid) + '</option>' : '') + d.lots.map((l) => '<option value="' + esc(l.pid) + '"' + (l.pid === f.pid ? ' selected' : '') + '>' + esc(l.lot + ' · ' + l.name) + '</option>').join('') + '</select></label>'
         + '<div class="row" style="gap:8px;align-items:flex-end">' + inp('bh-code', 'Formula Code', H.code, 170, 1) + inp('bh-date', 'Formula Date', H.date, 100, 1) + inp('bh-size', 'New Batch Size (kg)', H.size, 120, 1) + inp('bh-multi', 'Multi Batch', H.multi, 80, 1) + '</div>'
@@ -2079,7 +2081,8 @@ function drawerHtml() {
       + '<label class="col" style="gap:3px"><span class="lbl">กะ</span><select data-in="nuFShift">' + NU_SH.map((x) => '<option value="' + x[0] + '"' + (f.nuFShift === x[0] ? ' selected' : '') + '>' + x[1] + ' ' + x[2] + '</option>').join('') + '</select></label></div>'
       + bfImgHtml(f, 'รายงาน SCADA');
     if (f.read) {
-      body += (f.warn && f.warn.length ? '<div class="card small" style="border-color:var(--warn);background:var(--warnbg)">' + f.warn.map(esc).join('<br>') + '</div>' : '')
+      body += '<div class="small muted">อ่านโดย: <b>' + (f.readBy === 'new' ? 'ตัวอ่านแบบใหม่ (ในเครื่องนี้)' : f.readBy === 'drive' ? 'Google Drive (แบบเดิม)' : 'พิมพ์เอง') + '</b></div>'
+        + (f.warn && f.warn.length ? '<div class="card small" style="border-color:var(--warn);background:var(--warnbg)">' + f.warn.map(esc).join('<br>') + '</div>' : '')
         + (f.text ? '<details class="small"><summary class="muted" style="cursor:pointer">ข้อความที่ระบบอ่านได้จากรูป (ไว้ตรวจ)</summary><pre class="mono" style="white-space:pre-wrap;max-height:240px;overflow:auto;background:var(--well);padding:8px;border-radius:8px;margin:6px 0 0">' + esc(f.text) + '</pre></details>' : '')
         + '<div class="row" style="gap:8px;align-items:flex-end">' + inp('nh-code', 'Formula Code', H.code, 170, 1) + inp('nh-name', 'Formula Name', H.name, 260) + '</div>'
         + '<div class="row" style="gap:8px;align-items:flex-end">' + inp('nh-from', 'Production No จาก', H.from, 140, 1) + inp('nh-to', 'ถึง', H.to, 140, 1) + inp('nh-batches', 'Total Batch', H.batches, 90, 1) + '</div>'
@@ -2583,10 +2586,10 @@ const ACT = {
   openBform(pid) { S.f = { pid: pid || '', t: nowT(), head: {}, lines: [], read: false }; S.drawer = 'bform'; render(); },
   bOcrNew() { S.f.newRead = true; return ACT.bOcr('local'); },
   async bOcr(how) { const f = S.f; if (!f.ocrImg) return; f.reading = true; render(); how = how === 'local' || how === 'auto' || how === 'drive' ? how : '';
-    if (S.drawer === 'ncpu') { try { const r = await pdRead(true, f, how); if (S.f !== f) return; f.text = r.text; f.head = r.head || {}; f.lines = (r.lines || []).map((l) => ({ code: l.code, name: l.name, bin: l.bin, target: l.target, actual: l.actual })); f.warn = r.warn || []; f.batch = r.batch; f.read = true;
+    if (S.drawer === 'ncpu') { try { const r = await pdRead(true, f, how); if (S.f !== f) return; f.text = r.text; f.head = r.head || {}; f.lines = (r.lines || []).map((l) => ({ code: l.code, name: l.name, bin: l.bin, target: l.target, actual: l.actual })); f.warn = r.warn || []; f.batch = r.batch; f.read = true; f.readBy = r.by;
       const auto = f.head.day && f.head.shift && !f.nuPicked; if (auto) { f.nuFDay = f.head.day; f.nuFShift = f.head.shift; }
       toast('อ่านได้ ' + f.lines.length + ' รายการ' + (auto ? ' · ' + (NU_SH.find((x) => x[0] === f.head.shift) || [])[1] + ' ' + nuBE(f.head.day) + ' ตามเวลาในรายงาน' : f.nuPicked ? ' · ใช้วัน / กะที่เลือกไว้' : '') + ' — ตรวจกับรูปก่อนบันทึก'); } finally { f.reading = false; render(); } return; }
-    try { const r = await pdRead(false, f, how); if (S.f !== f) return; f.text = r.text; f.head = r.head || {}; f.lines = r.lines || []; f.warn = r.warn || []; if (r.pid && !f.pid) f.pid = r.pid; f.read = true;
+    try { const r = await pdRead(false, f, how); if (S.f !== f) return; f.text = r.text; f.head = r.head || {}; f.lines = r.lines || []; f.warn = r.warn || []; if (r.pid && !f.pid) f.pid = r.pid; f.read = true; f.readBy = r.by;
       toast('อ่านได้ ' + f.lines.length + ' รายการ — ตรวจกับรูปก่อนบันทึก'); }
     finally { f.reading = false; render(); } },
   bManual() { const f = S.f; f.read = true; f.head = f.head || {}; if (!f.lines.length) f.lines = [{}]; render(); },
