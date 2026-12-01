@@ -65,7 +65,7 @@
   setTimeout(check, 4000);
   setInterval(function () { if (!document.hidden) check(); }, 60 * 60e3);   // F1: hourly (every gated call is checked anyway)
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - G.last > 30 * 60e3) check(); });
-})('prod-sa', 2026120101);</script><script>(function () { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
+})('prod-sa', 2026120102);</script><script>(function () { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
   var W = window, g = W.__stampGuard;
   if (!g) {
     g = W.__stampGuard = { every: 30e3, idle: 10 * 60e3, slow: 5 * 60e3, touch: Date.now(), last: {}, memo: {}, f0: W.fetch };
@@ -1820,6 +1820,7 @@ function bfImgHtml(f, what) {
         + '<span class="small muted hide-m">หรือกด <b>Alt + PrtScn</b> ที่' + what + ' แล้วกลับมากด <b>Ctrl + V</b> ที่นี่ (ไม่ต้องบันทึกไฟล์)</span></div>' : '')
       + (f.reading ? '<div class="card small row" style="background:var(--accbg)"><span class="spin"></span> กำลังอ่านค่าจากรูป… (ประมาณ 5–15 วินาที)</div>' : '')
       + (f.img && !f.read && !f.reading && !f.crop ? '<div class="row"><button class="primary grow" data-act="bOcr">อ่านค่าจากรูป</button>' + (pdOcrMode() === 'drive' ? '<button data-act="bOcrNew" title="อ่านในเครื่องนี้ ไม่ผ่าน Google Drive">อ่านแบบใหม่ (ทดลอง)</button>' : '') + '<button data-act="bManual">พิมพ์เอง</button></div>' : '')
+      + (f.img && f.read && !f.reading && !f.crop && pdOcrMode() === 'drive' ? '<button class="ghost small" data-act="bOcrNew" style="align-self:flex-start" title="อ่านรูปเดิมอีกครั้งในเครื่องนี้ ไม่ผ่าน Google Drive">อ่านอีกครั้งแบบใหม่ (ทดลอง)</button>' : '')
       + (!f.img && !f.read && !f.crop ? '<button class="ghost small" data-act="bManual" style="align-self:flex-start">ไม่มีรูป / พิมพ์เอง</button>' : '');
 }
 async function bfPrep(file) { // keep a copy (≤ 2000 px) and an enlarged copy for reading (small screenshots read better ×2)
