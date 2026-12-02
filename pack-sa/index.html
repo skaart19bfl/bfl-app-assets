@@ -1224,7 +1224,7 @@ async function pfxExport() {
   const d = D.det;
   D.exporting = true; render();
   try {
-    const [k] = await Promise.all([tagKit(), rpLib('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', 'ExcelJS')]);
+    const [k] = await Promise.all([tagKit(), rpLib('../vendor/libs/exceljs.min.js', 'ExcelJS')]);
     const R = await sbCall('pkr_get', { p_ticket: S.session.token, p_reqs: [{ tab: 'FG_Lot', col: 'FGLotID', vals: [String(d.lot.id)] }, { tab: 'FG_Detail' },
       { tab: 'Packing_Record', col: 'FGLotID', vals: [String(d.lot.id)] }, { tab: 'Packing_Runtime', col: 'FGLotID', vals: [String(d.lot.id)] }] });
     const r = PForm.build({ fg: R[0].rows[0], det: R[1].rows, recs: R[2].rows, runs: R[3].rows, shift: expShift(), merge: !!D.merge });
@@ -3191,11 +3191,11 @@ function rpFit() {
 window.addEventListener('resize', () => { if (S.view === 'rep' && !R.zoom) rpFit(); });
 async function rpMake(kind, el) {
     toast('กำลังสร้างไฟล์…');
-    await rpLib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'html2canvas');
+    await rpLib('../vendor/libs/html2canvas.min.js', 'html2canvas');
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const c = await html2canvas(el, { scale: 2, backgroundColor: '#FFFFFF' }), name = 'BFL-Packing-' + (R.page === 'day' ? R.day : 'Lot-' + R.mon);
     if (kind === 'png') return new Promise((ok) => c.toBlob((b) => { rpSave(b, name + '.png'); ok(); }, 'image/png'));
-    await rpLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'jspdf');
+    await rpLib('../vendor/libs/jspdf.umd.min.js', 'jspdf');
     const land = R.page === 'mon', pdf = new window.jspdf.jsPDF({ orientation: land ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
     const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), ph = Math.floor(c.width * H / W), k = c.height / el.offsetHeight;
     // pages end on a table row line, not through a row
@@ -3317,8 +3317,8 @@ async function tagKit() {
     return k;
   })();
   try {
-    const [k] = await Promise.all([T.kit, rpLib('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', 'PDFLib'),
-      rpLib('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js', 'fontkit'), rpLib('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', 'qrcode')]);
+    const [k] = await Promise.all([T.kit, rpLib('../vendor/libs/pdf-lib.min.js', 'PDFLib'),
+      rpLib('../vendor/libs/fontkit.umd.min.js', 'fontkit'), rpLib('../vendor/libs/qrcode.js', 'qrcode')]);
     return k;
   } catch (e) { T.kit = null; throw e; }
 }

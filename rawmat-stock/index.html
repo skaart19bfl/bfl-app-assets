@@ -262,7 +262,7 @@ html[data-theme=dark] .prev{background:#0b111c}
 <div id="cam" hidden style="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px">
   <video id="camv" playsinline muted style="max-width:100%;max-height:70vh;border-radius:12px;background:#000"></video>
   <span id="cammsg" style="color:#fff"></span><button type="button" id="camx" style="min-width:140px">ปิดกล้อง</button></div>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="../vendor/libs/qrcode.js"></script>
 <script src="i18n-en.js?v=20261121a"></script>
 <script>
 'use strict';
@@ -1174,7 +1174,7 @@ async function camStart(mode) {
   let det = null;
   if ('BarcodeDetector' in window) { try { det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; } }
   if (!det && !window.jsQR) { msg.textContent = 'กำลังโหลดตัวอ่าน QR…';
-    await new Promise((ok) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); }); }
+    await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '../vendor/libs/jsQR.js'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); }); }
   if (!det && !window.jsQR) { camStop(); S.toast = 'โหลดตัวอ่าน QR ไม่ได้ — ใช้เครื่องสแกนหรือพิมพ์แทน'; S.toastErr = true; render(); return; }
   msg.textContent = 'ส่องกล้องไปที่ QR บนป้าย';
   const cv = document.createElement('canvas'); const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -1487,7 +1487,7 @@ function viewDumpCtl(d) {
 // ===== Import ยอดใช้ถังจากรายงาน SCADA "INGREDIENT USAGE BY BINX" (ผู้ใช้ 13 พ.ย. 2026) =====
 // ตัดยอดถังตาม Actual Weight ต่อถัง · ระบุช่วงเวลาหลัง import ได้ (ค่าเริ่มต้นจากหัวรายงาน) · ช่วงเวลาซ้อนกันไม่ได้ · ถังที่ยังไม่ตั้งยอด/ช่วงก่อนตั้งยอดจะไม่ตัด
 async function xlsxLib() {
-  if (!window.XLSX) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+  if (!window.XLSX) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '../vendor/libs/xlsx.full.min.js'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
   if (!window.XLSX) throw new Error('โหลดตัวอ่านไฟล์ Excel ไม่ได้ — ลองใหม่');
   return window.XLSX;
 }
@@ -2035,7 +2035,7 @@ function dlForms(d, kind) {
 }
 // ===== Excel ฟอร์ม PD (ผู้ใช้ 20 พ.ย. 2026 "ทำ excel ด้วย") · ExcelJS: เส้นตาราง/merge/ตั้งหน้า A4 แนวนอนตามฟอร์ม =====
 async function excelLib() {
-  for (const u of ['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js']) {
+  for (const u of ['../vendor/libs/exceljs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js']) {
     if (window.ExcelJS) break;
     await new Promise((ok) => { const sc = document.createElement('script'); sc.src = u; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
   }
