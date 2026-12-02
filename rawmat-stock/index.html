@@ -3989,7 +3989,7 @@ function viewPyRecv() {
 
 // ===== รับคืนแบบเลือกรายการ (ผู้ใช้ 1 ธ.ค.): BFL เบิกแล้วยังไม่เท · BFL-PC จ่ายออก (PYT) · กลิ่นผงเบิกโค้ทติ้ง (PFO) → คลัง PY / PY-PC ที่เลือก
 // คลังตรงกับ Lot ต้นทาง → กลับ Lot เดิม · คลังต่าง → Lot ย่อย <Lot>~R1 (ต้องพิมพ์ป้าย -04 ใหม่ ป้ายเดิมสแกนไม่ได้)
-const PY_RSRC = { BFL: 'BFL เบิกแล้วยังไม่เท', 'BFL-PC': 'จ่ายออก BFL-PC', PF: 'กลิ่นผงเบิกโค้ทติ้ง' };
+const PY_RSRC = { BFL: 'BFL เบิกแล้วยังไม่เท', 'BFL-PC': 'จ่ายออก BFL-PC', PF: 'กลิ่นผงเบิกโค้ทติ้ง', SCRAP: 'กดไม่รับคืน (ดึงคืนได้ 7 วัน)' };
 function pyRetManualCard() {
   const R = S.py.rr; const C = R.mc;
   const head = '<div class="fc"><h2 style="margin:0">รับคืนแบบเลือกรายการ</h2><button type="button" class="ghost sm" data-py="rmreload">⟳ โหลดรายการ</button></div>';
@@ -4010,8 +4010,8 @@ function pyRetManualCard() {
       ${moved.length ? `<div class="chips" style="margin-top:6px">${moved.map(([l, ss]) => `<button type="button" class="sm" data-py="rmlab" data-lot="${esc(l)}" data-seqs="${ss.join(',')}">🖨 ป้าย -04 ${esc(l)} ชุดที่ ${esc(pyRange(ss.join(',')))}</button>`).join('')}</div>` : ''}
       <div style="margin-top:6px"><button type="button" class="ghost sm" data-py="rmdoneclose">ปิด</button></div></div>` : '';
   return `<div class="card" style="display:flex;flex-direction:column;gap:10px">${head}
-    <p class="muted smt" style="margin:0">ของที่ไม่ได้สแกนคืน: ชุดที่เบิกไปผลิตแล้วยังไม่เท (BFL) · ชุดที่จ่ายออก BFL-PC · กลิ่นผงที่เบิกไปโค้ทติ้ง (ย้อนหลัง ${60} วัน) — เลือกชุด → เลือกคลังและที่จัดเก็บ → รับคืน</p>${done}
-    <div class="chips">${[['', 'ทั้งหมด ' + C.length], ['BFL', 'BFL ยังไม่เท ' + cnt('BFL')], ['BFL-PC', 'จ่ายออก BFL-PC ' + cnt('BFL-PC')], ['PF', 'กลิ่นผง ' + cnt('PF')]].map(([v, t]) => `<button type="button" class="tg" aria-pressed="${R.mf === v}" data-set="py.rr.mf" data-val="${v}">${t}</button>`).join('')}
+    <p class="muted smt" style="margin:0">ของที่ไม่ได้สแกนคืน: ชุดที่เบิกไปผลิตแล้วยังไม่เท (BFL) · ชุดที่จ่ายออก BFL-PC · กลิ่นผงที่เบิกไปโค้ทติ้ง (ย้อนหลัง ${60} วัน) · ชุดที่กด ไม่รับคืน ผิด (ภายใน 7 วัน) — เลือกชุด → เลือกคลังและที่จัดเก็บ → รับคืน</p>${done}
+    <div class="chips">${[['', 'ทั้งหมด ' + C.length], ['BFL', 'BFL ยังไม่เท ' + cnt('BFL')], ['BFL-PC', 'จ่ายออก BFL-PC ' + cnt('BFL-PC')], ['PF', 'กลิ่นผง ' + cnt('PF')], ['SCRAP', 'กดไม่รับคืน ' + cnt('SCRAP')]].map(([v, t]) => `<button type="button" class="tg" aria-pressed="${R.mf === v}" data-set="py.rr.mf" data-val="${v}">${t}</button>`).join('')}
       <input data-bind="py.rr.mq" value="${esc(R.mq)}" placeholder="🔍 Lot / รหัสชุด / เลขใบ / Lot การผลิต" style="flex:1 1 220px"></div>
     ${rows || '<p class="muted smt">ไม่มีรายการ</p>'}
     <div class="card" style="margin:0;border-color:var(--blue);display:flex;flex-direction:column;gap:8px"><div class="fc"><b>เลือกแล้ว ${ns} ชุด${ns ? ' · ' + pyKg(kg) + ' กก.' : ''}</b>${ns ? '<button type="button" class="ghost sm" data-py="rmclr">ล้างที่เลือก</button>' : ''}</div>
@@ -4029,7 +4029,7 @@ function viewPyRet() {
   if (R.loc === null && pyLocs().length) R.loc = pyLocs().some((l) => l.code === 'RET') ? 'RET' : ''; // ค่าเริ่มต้น = จุดรับคืน (ผู้ใช้ 21 พ.ย.)
   const last = R.last ? `<div class="msg ${R.last.ok ? '' : 'bad'}" style="font-size:18px">${R.last.ok ? '✓' : '✗'} ${esc(R.last.msg)}</div>` : '';
   const rows = rt.map((u) => `<div class="lrow" style="flex-wrap:wrap;gap:8px"><span style="flex:1 1 240px"><b class="mono">${esc(u.lot)}</b> ชุดที่ <b>${u.seq}</b> · ${esc(pyShort(u.item))} · ${pyKg(u.kg)} กก.<span class="muted smt" style="display:block">ใบ ${esc(u.doc)} · ส่งคืน ${dtm(u.at)} · ที่เดิม ${esc(pyLocName(u.loc))}</span></span>
-      <span class="chips">${R.scrap === u.unit ? `<input data-bind="py.rr.reason" value="${esc(R.reason)}" placeholder="เหตุผลที่ไม่รับ" style="width:170px" maxlength="200"><button type="button" class="sm" data-py="rrscrap" data-unit="${u.unit}" ${R.reason.trim().length >= 3 && !S.busy ? '' : 'disabled'}>ยืนยันไม่รับคืน</button><button type="button" class="ghost sm" data-py="rrscrapopen" data-unit="">ปิด</button>`
+      <span class="chips">${R.scrap === u.unit ? `<input data-bind="py.rr.reason" value="${esc(R.reason)}" placeholder="เหตุผลที่ไม่รับ" style="width:170px" maxlength="200"><span class="smt" style="color:#b3261e;flex-basis:100%">ไม่รับคืน = ตัดออกจากสต๊อก (ของเสีย/ทิ้ง) · ถ้าของยังใช้ได้ให้กด รับคืนเข้า PY · กดผิดดึงคืนได้ 7 วัน ที่ รับคืนแบบเลือกรายการ</span><button type="button" class="sm" data-py="rrscrap" data-unit="${u.unit}" ${R.reason.trim().length >= 3 && !S.busy ? '' : 'disabled'}>ยืนยันไม่รับคืน</button><button type="button" class="ghost sm" data-py="rrscrapopen" data-unit="">ปิด</button>`
         : `<select data-bind="py.rr.ul.${u.unit}" style="width:170px">${pyLocOpts(R.ul[u.unit] !== undefined ? R.ul[u.unit] : R.loc || '', 'ที่เดิม')}</select><button type="button" class="sm" data-py="rrok" data-unit="${u.unit}" ${S.busy ? 'disabled' : ''}>รับคืนเข้า PY</button><button type="button" class="ghost sm" data-py="rrscrapopen" data-unit="${u.unit}">ไม่รับ</button>`}</span></div>`).join('');
   const log = (R.log || []).filter((x) => x.type !== 'VOID');
   return pyHead('รับคืนชุดสารเสริม', 'ฝ่ายผลิตสแกนคืนแล้ว → ตรวจยอดและรับคืนเข้า Lot เดิม · ของที่ไม่ได้สแกนคืน (BFL / BFL-PC / กลิ่นผง) ใช้ส่วน รับคืนแบบเลือกรายการ · วางที่จุดรับคืนก่อน แล้วค่อยย้ายเข้าที่จัดเก็บ (ชุดที่รับคืนออกจากถุงรวม)')
