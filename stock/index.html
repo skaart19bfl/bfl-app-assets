@@ -1630,13 +1630,24 @@ async function scanDetector() {
   }
   if (!window.jsQR) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../vendor/libs/jsQR.js'; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวอ่าน QR ไม่ได้ — ตรวจอินเทอร์เน็ต')); document.head.appendChild(s); });
   const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  const read = (src, sx, sy, sw, sh, max) => {
+    const k = Math.min(1, max / Math.max(sw, sh));
+    c.width = Math.round(sw * k); c.height = Math.round(sh * k); g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const r = window.jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    return r ? r.data : '';
+  };
   return async (src) => {
     const w = src.videoWidth || src.width, h = src.videoHeight || src.height;
     if (!w || !h) return '';
-    const k = Math.min(1, (src.videoWidth ? 800 : 1400) / Math.max(w, h));
-    c.width = Math.round(w * k); c.height = Math.round(h * k); g.drawImage(src, 0, 0, c.width, c.height);
-    const r = window.jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-    return r ? r.data : '';
+    if (src.videoWidth) return read(src, 0, 0, w, h, 800);
+    // a photo (iPhone: no BarcodeDetector): whole picture, then larger, then the middle -
+    // a small QR in a 12 MP photo is lost when the whole picture is shrunk to 1400 px (BFL-Pack, 2 Dec)
+    for (const [f, max] of [[1, 1400], [1, 2400], [0.6, 1600], [0.35, 1200]]) {
+      if (f === 1 && max > 1400 && Math.max(w, h) <= 1400) continue;
+      const sw = Math.round(w * f), sh = Math.round(h * f), t = read(src, Math.round((w - sw) / 2), Math.round((h - sh) / 2), sw, sh, max);
+      if (t) return t;
+    }
+    return '';
   };
 }
 async function scanPhoto(f) {
