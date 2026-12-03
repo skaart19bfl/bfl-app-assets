@@ -31,6 +31,8 @@ main{padding:14px 18px 40px}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 input,select{width:100%;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:40px}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.vr label{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mut);white-space:nowrap}.vr input[type=date]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 6px;min-height:40px}
+@media(max-width:600px){.vr{width:100%;flex-wrap:nowrap}.vr label{flex:1;min-width:0}.vr input[type=date]{width:100%;min-width:0;padding:6px 4px}.vr #rng,.vr .hm{display:none}}
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{flex:1;border:0;background:none;font:inherit;padding:8px 6px;cursor:pointer;color:var(--ink);min-height:40px}
 .seg button.on{background:var(--blue);color:#fff;font-weight:600}
@@ -165,8 +167,7 @@ th{font-size:12px;color:var(--mut);font-weight:600;background:var(--bg)}td.n{tex
   <div>
     <div class="card" id="gcard">
       <div class="tool" data-html2canvas-ignore>
-        <div class="grp"><button class="btn g" id="prev" aria-label="ก่อนหน้า">◀</button><span class="rng" id="rng"></span><button class="btn g" id="next" aria-label="ถัดไป">▶</button></div>
-        <div class="seg" style="width:120px"><button data-d="3">3 วัน</button><button data-d="7">7 วัน</button></div>
+        <div class="grp vr"><button class="btn g" id="prev" aria-label="ช่วงก่อนหน้า" title="ช่วงก่อนหน้า">◀</button><label><span class="hm">วันที่</span> <input type="date" id="vF"></label><label>ถึง <input type="date" id="vT"></label><button class="btn g" id="next" aria-label="ช่วงถัดไป" title="ช่วงถัดไป">▶</button><span class="rng" id="rng"></span></div>
         <div class="grp"><button class="btn g" id="zo">−</button><button class="btn g" id="zi">+</button></div>
         <label class="chk" style="margin:0" title="ยืด/หด/ลบ/ย้ายงานแล้ว งานตามหลังดึงมาต่อทันที"><input type="checkbox" id="rip" checked>ต่องานติดกัน</label>
         <label class="chk" style="margin:0" title="แจ้งพร้อมเดิน 0:15 → เดินเครื่อง → หยุดเครื่อง 0:45 → เคลียร์ระบบลำเลียง 1:00"><input type="checkbox" id="std" checked>ลำดับมาตรฐาน</label>
@@ -290,8 +291,7 @@ function setPin(b,t){const L=lane(b.ext),i=L.indexOf(b),d=t-b.s;L.slice(i).forEa
 function tailOf(e){const L=B.filter(b=>b.ext===e);return L.length?Math.max(...L.map(end)):snap(Date.now())}
 // ---- Gantt ----
 function gantt(){const g=$("#g"),o=gHTML(S.vs,S.days,S.pxh,false);g.style.width=o.W+"px";g.style.height=HD+GH*2+14+"px";
-  g.innerHTML=o.h;$("#rng").textContent=fdt(S.vs)+" – "+fd(S.vs+S.days*24*H-1);
-  document.querySelectorAll(".seg [data-d]").forEach(x=>x.classList.toggle("on",+x.dataset.d===S.days));
+  g.innerHTML=o.h;$("#vF").value=vDay(S.vs);$("#vT").value=vDay(S.vs+(S.days-1)*24*H);$("#rng").textContent=S.days+" วัน";
   status();if(!$("#vBat").hidden)batch()}
 // ผัง Gantt เป็น HTML (cut = ตัดบล็อกที่ล้นขอบ ให้ชื่อสินค้าอยู่ในกรอบ — ใช้ตอนส่งออกรูปแบบแถวละวัน)
 function gHTML(vs,days,pxh,cut){
@@ -463,9 +463,14 @@ function add(){if(S.ro)return;const v=vals();if(v.k==="P"&&!PM[v.pid])return toa
 let askFn=null;function ask(t,sub,yes,no){$("#cfT").textContent=t;$("#cfS").textContent=sub;$("#cfY").textContent=yes||"ยืนยัน";$("#cfN").textContent=no||"ยกเลิก";$("#cfm").hidden=false;return new Promise(r=>askFn=r)}
 $("#cfm").addEventListener("click",ev=>{const v=ev.target.id==="cfY"?"y":ev.target.id==="cfN"?"n":ev.target.id==="cfm"?null:undefined;if(v===undefined)return;$("#cfm").hidden=true;if(askFn){const f=askFn;askFn=null;f(v)}});
 // ---- toolbar ----
-$("#prev").onclick=()=>{S.vs-=S.days*24*H;gantt();ensure(S.vs,S.vs+S.days*24*H)};$("#next").onclick=()=>{S.vs+=S.days*24*H;gantt();ensure(S.vs,S.vs+S.days*24*H)};
-document.querySelectorAll(".seg [data-d]").forEach(x=>x.onclick=()=>{S.days=+x.dataset.d;S.pxh=S.days===7?22:44;gantt();ensure(S.vs,S.vs+S.days*24*H)});
-$("#zi").onclick=()=>{S.pxh=Math.min(90,S.pxh+8);gantt()};$("#zo").onclick=()=>{S.pxh=Math.max(14,S.pxh-8);gantt()};
+// ช่วงแสดงผล: เลือกวันที่เริ่ม–ถึง (วันผลิต 08:00–08:00) ไม่เกิน 31 วัน · ◀ ▶ เลื่อนทีละช่วง
+const vDay=t=>{const z=new Date(t);return z.getFullYear()+"-"+pad(z.getMonth()+1)+"-"+pad(z.getDate())},vPx=d=>d<=3?44:d<=7?22:d<=14?14:8;
+const onView=()=>ensure(S.vs,S.vs+S.days*24*H);
+function setView(vs,days){days=Math.max(1,Math.min(31,days));const ch=days!==S.days;S.vs=vs;S.days=days;if(ch)S.pxh=vPx(days);gantt();onView()}
+$("#prev").onclick=()=>setView(S.vs-S.days*24*H,S.days);$("#next").onclick=()=>setView(S.vs+S.days*24*H,S.days);
+$("#vF").onchange=()=>{const f=$("#vF").value;if(!f)return gantt();const vs=new Date(f+"T08:00").getTime(),te=S.vs+(S.days-1)*24*H;setView(vs,te>=vs?Math.round((te-vs)/(24*H))+1:S.days)};
+$("#vT").onchange=()=>{const t=$("#vT").value;if(!t)return gantt();const te=new Date(t+"T08:00").getTime();if(te<S.vs)return setView(te,1);if(Math.round((te-S.vs)/(24*H))+1>31)toast("แสดงได้ไม่เกิน 31 วัน");setView(S.vs,Math.round((te-S.vs)/(24*H))+1)};
+$("#zi").onclick=()=>{S.pxh=Math.min(90,S.pxh+8);gantt()};$("#zo").onclick=()=>{S.pxh=Math.max(6,S.pxh-(S.pxh>14?8:4));gantt()};
 $("#rip").onchange=()=>{if(S.ro)return;push();fix();gantt()};$("#std").onchange=()=>{push();S.std=$("#std").checked;fix();gantt()};
 const undo=()=>{if(!S.hist.length)return toast("ไม่มีรายการให้ย้อน");B=JSON.parse(S.hist.pop());S.dirty=Math.max(0,S.dirty-1);S.sel=null;fix();side();gantt()};$("#undo").onclick=undo;
 async function save(){if(S.ro)return;if(B.some(b=>b.ov))return toast("มีงานซ้อนเวลา — แก้ก่อนบันทึก");const ks=changed();if(!ks.length)return toast("ไม่มีการเปลี่ยนแปลง");
@@ -682,7 +687,7 @@ async function start(){const q=new URLSearchParams(location.search),tk=q.get("hu
   ingest(r.plans,a,b);fix();baseline();side();gantt();$("#gate").hidden=true}
 start();
 // เวอร์ชันใหม่: เช็คหน้าเว็บตัวเองตอนเปิด/กลับมาที่แท็บ → ขึ้นแถบให้กดโหลดใหม่ (ไม่ต้องจำกด F5)
-const EP_BUILD="202612010519";let epChk=0;
+const EP_BUILD="202612031306";let epChk=0;
 async function chkVer(){if(Date.now()-epChk<5*60e3)return;epChk=Date.now();try{const h=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(),m=h.match(/const EP_BUILD="([0-9]+)"/);
   if(m&&m[1]!==EP_BUILD&&!$("#verbar")){const d=document.createElement("div");d.id="verbar";d.style.cssText="position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:50;background:#FAAA20;color:#2E2E2E;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 4px 14px #0004;cursor:pointer";
     d.textContent="มีเวอร์ชันใหม่ · แตะเพื่อโหลดใหม่"+(changed().length?" (บันทึกแผนก่อน)":"");d.onclick=()=>{if(!S.ro&&changed().length)return toast("บันทึกแผนก่อนโหลดใหม่");location.replace(location.pathname+"?v="+m[1])};document.body.appendChild(d)}}catch(e){}}
