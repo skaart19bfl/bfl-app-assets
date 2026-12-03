@@ -24,7 +24,7 @@
  * (local runner exr_get / exw_commit). Only rare admin screens / Excel export still call Apps Script (with the same session token). */
 (function () {
   var SB = 'https://kdytxuufvigwjccebrki.supabase.co', KEY = 'sb_publishable_IYCMIaN7tJleWINprA42CQ_dX10sXFF';
-  var EXEC = 'https://script.google.com/macros/s/AKfycbxStPT3Y1nU_2-TbAlmfWvvGN93GfpIbjUmci5dWM9GXt_JFRwsnZRVi8Cjf1jkfGu5QA/exec', LSK = 'exsa-page', TITLE = 'BFL Extruder Param Log', BUILD = 2026112404;
+  var EXEC = 'https://script.google.com/macros/s/AKfycbxStPT3Y1nU_2-TbAlmfWvvGN93GfpIbjUmci5dWM9GXt_JFRwsnZRVi8Cjf1jkfGu5QA/exec', LSK = 'exsa-page', TITLE = 'BFL Extruder Param Log', BUILD = 2026120402;
 
   function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || 'null'); } catch (e) { return null; } }
   function lsSet(v) { try { localStorage.setItem(LSK, JSON.stringify(v)); } catch (e) { try { localStorage.removeItem(LSK); } catch (e2) {} } }
@@ -231,6 +231,28 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) g.last = {}; });
 }
 
+  /* 4 Dec 2026 (user, Lot 261201006): a lot on 'EXT-1+2' must show on BOTH machines. The app code (EX_SRC, run on the phone) read only
+   * the first number of Extruder_Number → EXT-1 only. Patched here (no Apps Script): getLots_ gives one entry per machine (its own
+   * comment already expects 2 rows for a lot on both machines) · rtLotAny_ accepts any machine in the set. A text that is not found is
+   * left alone (window.__EXPLUS says which applied). */
+  function exPlus(h) {
+    var R = window.__EXPLUS = { ok: 0, miss: [] }, k = h.indexOf('EX_SRC = "'); if (k < 0) { R.miss.push('EX_SRC'); return h; }
+    var a = k + 9, i = a + 1; for (; i < h.length; i++) { var c = h.charAt(i); if (c === '\\') i++; else if (c === '"') break; }
+    var s; try { s = JSON.parse(h.slice(a, i + 1)); } catch (e) { R.miss.push('parse'); return h; }
+    var ALL = "const xs = String(v || '').match(/\\d+/g); return xs && xs.length ? xs.map(x => 'EXT-' + Number(x)) : [];";
+    var P = [
+      ["      extruder: h[CFG.LOT_EXT_COL] !== undefined ? extOf(r[h[CFG.LOT_EXT_COL]]) : ''\n    }))\n",
+       "      extruder: h[CFG.LOT_EXT_COL] !== undefined ? r[h[CFG.LOT_EXT_COL]] : ''\n    }))\n"
+       + "    .reduce((acc, l) => { const xs = String(l.extruder || '').match(/\\d+/g); (xs && xs.length ? xs : ['']).forEach(x => acc.push(Object.assign({}, l, { extruder: x ? 'EXT-' + Number(x) : '' }))); return acc; }, [])   // EXT-1+2 → EXT-1 and EXT-2\n"],
+      ["      const e = hh[CFG.LOT_EXT_COL] !== undefined ? exOf(r[hh[CFG.LOT_EXT_COL]]) : '';\n      if (e && e !== ext) continue;\n",
+       "      const es = hh[CFG.LOT_EXT_COL] !== undefined ? ((v) => { " + ALL + " })(r[hh[CFG.LOT_EXT_COL]]) : [];\n      if (es.length && es.indexOf(ext) < 0) continue;   // EXT-1+2 = either machine\n"],
+      ["    const e = h[CFG.LOT_EXT_COL] !== undefined ? extOf(r[h[CFG.LOT_EXT_COL]]) : '';\n    if (e && e !== ext) continue;\n",
+       "    const es = h[CFG.LOT_EXT_COL] !== undefined ? ((v) => { " + ALL + " })(r[h[CFG.LOT_EXT_COL]]) : [];\n    if (es.length && es.indexOf(ext) < 0) continue;   // EXT-1+2 = either machine\n"]];
+    P.forEach(function (p, j) { var n = s.split(p[0]).length - 1; if (n === 1) { s = s.replace(p[0], function () { return p[1]; }); R.ok++; } else R.miss.push('p' + j + ':' + n); });
+    if (!R.ok) return h;
+    var lit = JSON.stringify(s).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');   // every '<' as \\u003c: no tag or comment opener inside the page's script
+    return h.slice(0, a) + lit + h.slice(i + 1);
+  }
   function boot(page) {
     var C = { sb: SB, key: KEY, exec: EXEC, title: TITLE, lsk: LSK, hash: page.hash };
     var head = '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
@@ -239,6 +261,7 @@
       + '<script>(' + stampGuard.toString() + ')();<\/script>';
     // its own sign-in (the Apps Script page keeps 'extlog-token'; this one keeps 'extsa-token')
     var h = page.html.replace(/extlog-token/g, 'extsa-token').replace(/<script(\s+src=["']https?:\/\/[^"']+["'])\s*>/gi, '<script$1 async>'), m;
+    try { h = exPlus(h); } catch (e) { window.__EXPLUS = { ok: 0, miss: ['error ' + (e && e.message)] }; }
     if ((m = /<head[^>]*>/i.exec(h))) h = h.slice(0, m.index + m[0].length) + head + h.slice(m.index + m[0].length);
     else if ((m = /^\s*<!doctype[^>]*>/i.exec(h))) h = m[0] + head + h.slice(m[0].length);
     else h = '<!DOCTYPE html>' + head + h;
