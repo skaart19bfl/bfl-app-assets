@@ -272,7 +272,7 @@
     s.innerHTML = '';
     var t = document.createElement('div'); t.textContent = 'เปิดแอปไม่ได้: ' + (e && e.message || e); s.appendChild(t);
     var r = document.createElement('button'); r.textContent = 'ลองใหม่'; r.onclick = function () { location.reload(); }; s.appendChild(r);
-    var a = document.createElement('a'); a.textContent = 'เปิดแบบเดิม'; a.href = '../ext/' + location.search; s.appendChild(a);
+    var a = document.createElement('a'); a.textContent = 'เปิดแบบเดิม'; a.href = '../ext-old/' + location.search; s.appendChild(a);
   }
   function later(f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(f, 0); }); else setTimeout(f, 0); }
   function getPage(n) { return pageRpc(null, 15000).then(function (v) { if (!v || !v.html) throw new Error('ยังไม่มีหน้าแอปในฐานข้อมูล'); return v; }, function (e) { if (n < 3) return getPage(n + 1); throw e; }); }
