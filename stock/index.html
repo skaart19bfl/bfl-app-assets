@@ -32,14 +32,14 @@
     }
     var p = f0.call(W, u, o);
     p.then(function (r) {
-      if (k === 'gas' || r.status >= 400) r.clone().text().then(function (t) { if (t.indexOf('APP_UPDATE') >= 0 && (k === 'sb' || t.indexOf('"ok":false') >= 0)) block(); }, function () {});
+      if (k === 'gas' || r.status >= 400) r.clone().text().then(function (t) { if (t.indexOf('APP_UPDATE') >= 0 && (k === 'sb' || t.indexOf('"ok":false') >= 0)) { var mv = /BFL_MOVED:\s*((?:[^"\\]|\\.)*)/.exec(t); if (mv) G.moved = mv[1].replace(/\\(.)/g, '$1') || ' '; block(); } }, function () {});
     }, function () {});
     return p;
   };
   function check() {
     if (G.blocked) return; G.last = Date.now();
     f0.call(W, SB + '/rest/v1/rpc/app_ver_min', { method: 'POST', cache: 'no-store', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', 'x-client-info': TAG }, body: JSON.stringify({ p_app: APP }) })
-      .then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { if (Number(t) > BUILD) block(); }, function () {});
+      .then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { if (Number(t) >= 9e9) { G.moved = G.moved || ' '; block(); } else if (Number(t) > BUILD) block(); }, function () {});
     if (OPT && OPT.exec && OPT.hash) {   // page kept by gas/boot.js: a newer page in Apps Script → keep it for the reload, then reload
       f0.call(W, OPT.exec, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: '__page', hash: OPT.hash, av: TAG }), cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -50,8 +50,20 @@
     }
   }
   function block() { G.blocked = true; show(); }
+  function moved() {   /* 3 ธ.ค. 2026: ย้ายระบบไปเซิร์ฟเวอร์โรงงาน — Supabase ตอบ BFL_MOVED (ลิงก์ GitHub เดิมใช้ไม่ได้แล้ว) */
+    var t = String(G.moved || '').trim() || 'ระบบย้ายไปเซิร์ฟเวอร์โรงงานแล้ว — ลิงก์นี้ใช้ไม่ได้แล้ว';
+    var h = t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; })
+      .replace(/https?:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" style="color:#1F3A5F;font-weight:700;word-break:break-all">' + u + '</a>'; });
+    var d = document.createElement('div'); d.id = 'bfl-av'; d.setAttribute('role', 'alertdialog');
+    d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(15,27,45,.92);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:system-ui,sans-serif');
+    d.innerHTML = '<div style="background:#fff;color:#1B2A3D;border-radius:16px;max-width:460px;width:100%;padding:24px;box-sizing:border-box;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)">'
+      + '<div style="font-size:21px;font-weight:700;margin-bottom:10px">ย้ายระบบแล้ว</div>'
+      + '<div style="font-size:16px;line-height:1.6;white-space:pre-line">' + h + '</div></div>';
+    document.body.appendChild(d);
+  }
   function show() {
     if (document.getElementById('bfl-av')) return;
+    if (G.moved && document.body) { moved(); return; }
     if (!document.body) { setTimeout(show, 100); return; }
     var d = document.createElement('div'); d.id = 'bfl-av'; d.setAttribute('role', 'alertdialog');
     d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(15,27,45,.92);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:system-ui,sans-serif');
