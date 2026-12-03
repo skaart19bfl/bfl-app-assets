@@ -1177,7 +1177,7 @@ V.report = () => {
 };
 function xlsxLib() {
   return window.XLSX ? Promise.resolve(window.XLSX) : new Promise((ok, no) => {
-    const s = document.createElement('script'); s.src = 'https:\/\/cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    const s = document.createElement('script'); s.src = '../vendor/libs/xlsx.full.min.js';   // xlsx 0.18.5 in the repo (server without internet)
     s.onload = () => ok(window.XLSX); s.onerror = () => no(new Error('โหลดตัวสร้าง Excel ไม่ได้ ลองใหม่')); document.head.appendChild(s);
   });
 }

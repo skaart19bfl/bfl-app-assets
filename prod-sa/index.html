@@ -65,7 +65,7 @@
   setTimeout(check, 4000);
   setInterval(function () { if (!document.hidden) check(); }, 60 * 60e3);   // F1: hourly (every gated call is checked anyway)
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - G.last > 30 * 60e3) check(); });
-})('prod-sa', 2026120203);</script><script>(function () { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
+})('prod-sa', 2026120301);</script><script>(function () { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
   var W = window, g = W.__stampGuard;
   if (!g) {
     g = W.__stampGuard = { every: 30e3, idle: 10 * 60e3, slow: 5 * 60e3, touch: Date.now(), last: {}, memo: {}, f0: W.fetch };
@@ -1547,7 +1547,7 @@ const nuKind = (mill, act, arg) => act ? '<button class="small" data-act="' + ac
   : (mill ? '<span class="chip" style="color:var(--purple)">Milling โม่ซ้ำ</span>' : '<span class="chip pill-warn">NCP</span>');
 // NCP mapping of a product (Production_NCP_Map, like the AppSheet related list): rows + add / edit form
 // ---------- Mix หลังบด file reader (SheetJS, loaded only when a file is picked) ----------
-const XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const XLSX_URL = '../vendor/libs/xlsx.full.min.js';   // same xlsx 0.18.5, kept in the repo: works on the factory server without internet
 function loadXlsx() { return window.XLSX ? Promise.resolve(window.XLSX) : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = XLSX_URL; sc.onload = () => ok(window.XLSX); sc.onerror = () => no(new Error('โหลดตัวอ่านไฟล์ Excel ไม่ได้ — ตรวจอินเทอร์เน็ต หรือบันทึกเป็น CSV แล้วลองใหม่')); document.head.appendChild(sc); }); }
 const MX_COLS = { datetimestamp: 'dt', formulaid: 'formula', lotno: 'lot', weightno: 'no', quantitykg: 'kg', quantity: 'kg', destinationbin: 'bin', operator: 'op', openingtime: 'open', closingtime: 'close', durationseconds: 'dur' };
 function mxCell(v) { // Date (xlsx) / Excel serial / text → "yyyy-MM-dd HH:mm:ss.SSS" in local time, numbers kept
