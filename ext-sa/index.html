@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F3A5F">
+<title>BFL Extruder Param Log</title>
+<style>
+  html,body{margin:0;height:100%;background:#EEF2F7;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;color:#1B2A3D}
+  @media (prefers-color-scheme:dark){html,body{background:#0F1B2D;color:#E6ECF5}}
+  #gasp-msg{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center;font-size:17px}
+  .sp{width:34px;height:34px;border-radius:50%;border:4px solid rgba(31,58,95,.18);border-top-color:#2F6FDE;animation:r 0.8s linear infinite}
+  @keyframes r{to{transform:rotate(360deg)}}
+  #gasp-msg button{border:0;border-radius:12px;padding:12px 22px;font:600 16px system-ui,sans-serif;background:#1F3A5F;color:#fff}
+  #gasp-msg a{color:#2F6FDE;font-size:15px}
+</style>
+</head>
+<body>
+<div id="gasp-msg"><div class="sp" aria-hidden="true"></div><div>กำลังเปิด BFL Extruder Param Log…</div></div>
+<script>
+/* ext-sa (24 Nov 2026, user "B"): Extruder Log WITHOUT Apps Script when it opens and works.
+ * The page (Index.html as Apps Script serves it) comes from Supabase (ex_page, pushed by Apps Script on deploy) and is kept in this
+ * browser. Sign-in, the "who am I + ticket" call and the stamp go to Supabase (exs_*); reads and saves already went to Supabase
+ * (local runner exr_get / exw_commit). Only rare admin screens / Excel export still call Apps Script (with the same session token). */
+(function () {
+  var SB = 'https://kdytxuufvigwjccebrki.supabase.co', KEY = 'sb_publishable_IYCMIaN7tJleWINprA42CQ_dX10sXFF';
+  var EXEC = 'https://script.google.com/macros/s/AKfycbxStPT3Y1nU_2-TbAlmfWvvGN93GfpIbjUmci5dWM9GXt_JFRwsnZRVi8Cjf1jkfGu5QA/exec', LSK = 'exsa-page', TITLE = 'BFL Extruder Param Log', BUILD = 2026120403;
+
+  function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || 'null'); } catch (e) { return null; } }
+  function lsSet(v) { try { localStorage.setItem(LSK, JSON.stringify(v)); } catch (e) { try { localStorage.removeItem(LSK); } catch (e2) {} } }
+  function pageRpc(hash, ms) {
+    var ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac && setTimeout(function () { ac.abort(); }, ms || 15000);
+    return fetch(SB + '/rest/v1/rpc/exs_page', { method: 'POST', cache: 'no-store', signal: ac ? ac.signal : undefined,
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', 'x-client-info': 'bfl/ext/' + BUILD },
+      body: JSON.stringify({ p_hash: hash || null }) })
+      .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('ฐานข้อมูลตอบ ' + r.status); return r.json(); });
+  }
+
+  /* Runs inside the app page, before its own scripts: google.script.run → Supabase for the calls that used to need Apps Script */
+  function sashim(C) {
+    function rpc(fn, body) {
+      return fetch(C.sb + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: C.key, Authorization: 'Bearer ' + C.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+        .then(function (r) {
+          return r.text().then(function (t) {
+            var j = null; try { j = JSON.parse(t); } catch (e) { /* not JSON */ }
+            if (!r.ok) throw new Error((j && j.message) || ('ฐานข้อมูลตอบ ' + r.status));
+            return j;
+          });
+        }, function () { throw new Error('สัญญาณหลุด — ลองใหม่อีกครั้ง'); });
+    }
+    function chk(j) { if (j && j.err) throw new Error('VALIDATION: ' + j.err); return j; }
+    var CTX = null;
+    var LOCAL = {
+      getLoginUsers: function () { return rpc('exs_users'); },
+      login: function (id, pin) { return rpc('exs_login', { p_id: String(id || ''), p_pin: String(pin == null ? '' : pin) }).then(chk); },
+      hubLogin: function (t) { return rpc('exs_hub_login', { p_ticket: String(t || '') }).then(chk); },
+      changePin: function (t, o, n) { return rpc('exs_change_pin', { p_token: t, p_old: String(o || ''), p_new: String(n || '') }).then(chk).then(function () { return true; }); },
+      // the page asks for this before every run; the answer (user + 2 h ticket + switches) is reused for 5 min → one small call per 5 min
+      exCtx: function (t, want, have) {
+        var now = Date.now();
+        if (CTX && CTX.t === t && now - CTX.at < 5 * 60e3) { var c = JSON.parse(CTX.j); c.serverNow += now - CTX.at; return Promise.resolve(c); }
+        return rpc('exs_ctx', { p_token: t, p_want: want || [], p_have: have || {} }).then(function (v) { if (v && v.ticket) CTX = { t: t, at: Date.now(), j: JSON.stringify(v) }; return v; });
+      },
+      getStamp: function (t, lot, ext) { return rpc('exs_stamp', { p_token: t, p_lot: lot || '', p_ext: ext || '' }); }
+    };
+    // anything else (admin screens, Excel export, a read the phone could not run) → Apps Script, as before
+    var READ = /^(get|list|load|read|find|search|ex[A-Z]|ncp[A-Za-z]*Questions$|__)|PhotoGet$/;   // asked again when no answer; saves never
+    function post(body, n) {
+      n = n || 0;
+      var rd = READ.test(String(body.fn || '')), ac = typeof AbortController === 'function' ? new AbortController() : null;
+      var tm = ac && setTimeout(function () { ac.abort(); }, rd ? 8000 + 2000 * n : 90000);
+      return fetch(C.exec, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), cache: 'no-store', signal: ac ? ac.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error('เซิร์ฟเวอร์ตอบ ' + r.status); return r.text(); })
+        .then(function (t) {
+          clearTimeout(tm);
+          var j; try { j = JSON.parse(t); } catch (e) { throw new Error('เซิร์ฟเวอร์ตอบไม่ถูกต้อง (ลองใหม่อีกครั้ง)'); }
+          if (!j.ok) throw new Error(j.e || 'ผิดพลาด'); return j.v;
+        }, function (e) {
+          clearTimeout(tm);
+          if (ac && ac.signal.aborted) {
+            if (rd && n < 4) return post(body, n + 1);
+            throw new Error(rd ? 'เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง' : 'เซิร์ฟเวอร์ไม่ตอบ — ตรวจดูก่อนว่าบันทึกแล้วหรือยัง แล้วค่อยบันทึกซ้ำ');
+          }
+          throw e;
+        });
+    }
+    function call(name, args) {
+      if (Object.prototype.hasOwnProperty.call(LOCAL, name)) { try { return Promise.resolve(LOCAL[name].apply(null, args)); } catch (e) { return Promise.reject(e); } }
+      return post({ fn: name, args: args });
+    }
+    function runner(ok, bad, uo) {
+      return new Proxy({}, { get: function (_, name) {
+        if (name === 'withSuccessHandler') return function (h) { return runner(h, bad, uo); };
+        if (name === 'withFailureHandler') return function (h) { return runner(ok, h, uo); };
+        if (name === 'withUserObject') return function (o) { return runner(ok, bad, o); };
+        if (typeof name !== 'string' || name === 'then' || name === 'toJSON') return undefined;
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          call(name, args).then(function (v) { if (ok) ok(v, uo); },
+            function (e) { var err = e instanceof Error ? e : new Error(String(e)); if (bad) bad(err, uo); else console.error(name, err); });
+        };
+      } });
+    }
+    function loc() {
+      var p = {}, ps = {};
+      new URLSearchParams(location.search).forEach(function (v, k) { (ps[k] = ps[k] || []).push(v); if (!(k in p)) p[k] = v; });
+      return { hash: location.hash.replace(/^#/, ''), parameter: p, parameters: ps };
+    }
+    window.google = { script: {
+      run: runner(),
+      url: { getLocation: function (cb) { var l = loc(); setTimeout(function () { cb(l); }, 0); } },
+      host: { origin: location.origin, close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: { focus: function () {} } },
+      history: { push: function () {}, replace: function () {}, setChangeHandler: function () {} }
+    } };
+    window.__GASP = { exec: C.exec, key: 'ext', sa: true };
+    document.addEventListener('DOMContentLoaded', function () { if (!document.title) document.title = C.title; });
+    // a newer page in Supabase (Apps Script deployed) → keep it for next time and offer a reload (never interrupts work in progress)
+    var asked = 0;
+    function newer() {
+      if (document.hidden || Date.now() - asked < 10 * 60e3) return; asked = Date.now();
+      rpc('exs_page', { p_hash: C.hash }).then(function (v) {
+        if (!v || v.same || !v.html || document.getElementById('exsa-new')) return;
+        try { localStorage.setItem(C.lsk, JSON.stringify({ hash: v.hash, html: v.html, at: Date.now() })); } catch (e) { /* full */ }
+        var b = document.createElement('button'); b.id = 'exsa-new';
+        b.textContent = 'มีแอปเวอร์ชันใหม่ · แตะเพื่อโหลดใหม่';
+        b.setAttribute('style', 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483646;'
+          + 'border:0;border-radius:999px;padding:12px 20px;font:600 15px/1.2 system-ui,sans-serif;background:#1F3A5F;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)');
+        b.onclick = function () { location.reload(); };
+        document.body.appendChild(b);
+      }, function () {});
+    }
+    setTimeout(newer, 5000); setInterval(newer, 60e3); document.addEventListener('visibilitychange', newer);
+  }
+
+  function bflGuard(APP, BUILD, OPT) { /* BFL version guard — 23 พ.ย. 2026 (ผู้ใช้ "A, B และให้บังคับ อัพเวอร์ชั่น ไม่งั้นเข้าไม่ได้")
+ * ทุกคำขอไป Supabase ติด x-client-info: bfl/<app>/<build> · ทุกคำขอไป Apps Script ติด av · ทุก 10 นาที (และเมื่อกลับมาที่แท็บ) ถาม app_ver_min
+ * เวอร์ชันนี้ต่ำกว่าที่กำหนด / Supabase หรือ Apps Script ตอบ APP_UPDATE / (แอปที่โหลดผ่าน boot.js) หน้าใน Apps Script เปลี่ยน
+ * → ขึ้นหน้าบังคับโหลดใหม่ และหยุดส่งคำขอทั้งหมด */
+  var W = window; if (W.__bflAv) return;
+  var SB = 'https://kdytxuufvigwjccebrki.supabase.co', KEY = 'sb_publishable_IYCMIaN7tJleWINprA42CQ_dX10sXFF', TAG = 'bfl/' + APP + '/' + BUILD, f0 = W.fetch;
+  var G = W.__bflAv = { app: APP, build: BUILD, tag: TAG, blocked: false, last: 0, block: block, check: check, act: Date.now(), runs: {}, slow: slow };
+  // E14 (24 Nov 2026): nobody touching the screen → the app's "anything new?" loops ask less often (G.slow(key, base) = true → skip this tick)
+  //   idle > 5 min: loops every ≤ 30 s → 30 s, longer loops → 5 min · idle > 30 min: → 60 s / 15 min · a touch or key → back to normal at once
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (e) { W.addEventListener(e, function () { G.act = Date.now(); }, { passive: true, capture: true }); });
+  function slow(key, base) {
+    var now = Date.now(), idle = now - G.act, every = base;
+    if (idle > 30 * 60e3) every = base < 30e3 ? 60e3 : 15 * 60e3;
+    else if (idle > 5 * 60e3) every = base < 30e3 ? 30e3 : 5 * 60e3;
+    if (now - (G.runs[key] || 0) < every - 400) return true;
+    G.runs[key] = now; return false;
+  }
+  // only the REST API (the Edge Function prod-calc does not allow extra headers in its CORS)
+  function kind(u) { return u.indexOf('.supabase.co/rest/v1/') >= 0 ? 'sb' : (u.indexOf('script.google.com/macros/') >= 0 ? 'gas' : ''); }
+  W.fetch = function (u, o) {
+    var url = typeof u === 'string' ? u : (u && u.url) || '', k = kind(url);
+    if (!k) return f0.apply(W, arguments);
+    if (G.blocked) { show(); return Promise.reject(new Error('APP_UPDATE: แอปเวอร์ชันเก่า — กด "โหลดแอปใหม่"')); }
+    o = o ? Object.assign({}, o) : {};
+    if (k === 'sb') { var h = new Headers(o.headers || (typeof u !== 'string' && u.headers) || {}); h.set('x-client-info', TAG); o.headers = h; }
+    else if (typeof o.body === 'string' && o.body.charAt(0) === '{') {
+      try { var b = JSON.parse(o.body); if (b && typeof b === 'object' && !Array.isArray(b)) { b.av = TAG; o.body = JSON.stringify(b); } } catch (e) { /* not JSON */ }
+    }
+    var p = f0.call(W, u, o);
+    p.then(function (r) {
+      if (k === 'gas' || r.status >= 400) r.clone().text().then(function (t) { if (t.indexOf('APP_UPDATE') >= 0 && (k === 'sb' || t.indexOf('"ok":false') >= 0)) { var mv = /BFL_MOVED:\s*((?:[^"\\]|\\.)*)/.exec(t); if (mv) G.moved = mv[1].replace(/\\n/g, '\n').replace(/\\(.)/g, '$1') || ' '; block(); } }, function () {});
+    }, function () {});
+    return p;
+  };
+  function check() {
+    if (G.blocked) return; G.last = Date.now();
+    f0.call(W, SB + '/rest/v1/rpc/app_ver_min', { method: 'POST', cache: 'no-store', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', 'x-client-info': TAG }, body: JSON.stringify({ p_app: APP }) })
+      .then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { if (Number(t) >= 9e9) { G.moved = G.moved || ' '; block(); } else if (Number(t) > BUILD) block(); }, function () {});
+    if (OPT && OPT.exec && OPT.hash) {   // page kept by gas/boot.js: a newer page in Apps Script → keep it for the reload, then reload
+      f0.call(W, OPT.exec, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: '__page', hash: OPT.hash, av: TAG }), cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          var v = j && j.ok && j.v; if (!v || v.same || !v.html || !v.hash) return;
+          try { localStorage.setItem(OPT.lsk, JSON.stringify({ hash: v.hash, html: v.html, at: Date.now() })); } catch (e) { /* full */ }
+          block();
+        }, function () {});
+    }
+  }
+  function block() { G.blocked = true; show(); }
+  function moved() {   /* 3 ธ.ค. 2026: ย้ายระบบไปเซิร์ฟเวอร์โรงงาน — Supabase ตอบ BFL_MOVED (ลิงก์ GitHub เดิมใช้ไม่ได้แล้ว) */
+    var t = String(G.moved || '').trim() || 'ระบบย้ายไปเซิร์ฟเวอร์โรงงานแล้ว — ลิงก์นี้ใช้ไม่ได้แล้ว';
+    var h = t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; })
+      .replace(/https?:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" style="color:#1F3A5F;font-weight:700;word-break:break-all">' + u + '</a>'; });
+    var d = document.createElement('div'); d.id = 'bfl-av'; d.setAttribute('role', 'alertdialog');
+    d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(15,27,45,.92);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:system-ui,sans-serif');
+    d.innerHTML = '<div style="background:#fff;color:#1B2A3D;border-radius:16px;max-width:460px;width:100%;padding:24px;box-sizing:border-box;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)">'
+      + '<div style="font-size:21px;font-weight:700;margin-bottom:10px">ย้ายระบบแล้ว</div>'
+      + '<div style="font-size:16px;line-height:1.6;white-space:pre-line">' + h + '</div></div>';
+    document.body.appendChild(d);
+  }
+  function show() {
+    if (document.getElementById('bfl-av')) return;
+    if (G.moved && document.body) { moved(); return; }
+    if (!document.body) { setTimeout(show, 100); return; }
+    var d = document.createElement('div'); d.id = 'bfl-av'; d.setAttribute('role', 'alertdialog');
+    d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(15,27,45,.92);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:system-ui,sans-serif');
+    d.innerHTML = '<div style="background:#fff;color:#1B2A3D;border-radius:16px;max-width:420px;width:100%;padding:24px;box-sizing:border-box;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)">'
+      + '<div style="font-size:21px;font-weight:700;margin-bottom:8px">มีแอปเวอร์ชันใหม่</div>'
+      + '<div style="font-size:16px;line-height:1.55;margin-bottom:18px">ต้องโหลดแอปใหม่ก่อน จึงจะใช้งานต่อได้<br>ข้อมูลที่ยังไม่ได้กดบันทึก ต้องกรอกใหม่หลังโหลด</div>'
+      + '<button type="button" style="border:0;border-radius:12px;padding:14px 24px;font:600 17px system-ui,sans-serif;background:#1F3A5F;color:#fff;width:100%">โหลดแอปใหม่</button></div>';
+    d.querySelector('button').onclick = function () {
+      this.disabled = true; this.textContent = 'กำลังโหลด…';
+      if (!(OPT && OPT.exec)) try { Object.keys(localStorage).forEach(function (k) { if (/^gasp-page-/.test(k)) localStorage.removeItem(k); }); } catch (e) { /* none */ }
+      location.reload();
+    };
+    document.body.appendChild(d);
+  }
+  setTimeout(check, 4000);
+  setInterval(function () { if (!document.hidden) check(); }, 60 * 60e3);   // F1: hourly (every gated call is checked anyway)
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - G.last > 30 * 60e3) check(); });
+}
+
+  function stampGuard() { /* 22 พ.ย. 2026 (ผู้ใช้ "ทำ 1 และ 2"): Supabase แผนฟรี (disk IO) — คำถาม "มีอะไรใหม่" (*_stamp) ไปถึง Supabase ไม่เกินทุก 30 วิ · ไม่มีคนแตะ/กดปุ่ม 10 นาที = ทุก 5 นาที · แตะหรือกลับมาที่แท็บ = ถามใหม่ทันที */
+  var W = window, g = W.__stampGuard;
+  if (!g) {
+    g = W.__stampGuard = { every: 30e3, idle: 10 * 60e3, slow: 5 * 60e3, touch: Date.now(), last: {}, memo: {}, f0: W.fetch };
+    W.fetch = function (u, o) {
+      var url = typeof u === 'string' ? u : (u && u.url) || '', m = /\/rest\/v1\/rpc\/([a-z0-9_]+_stamp)(\?|$)/.exec(url), b = o && typeof o.body === 'string' ? o.body : null;
+      if (!m || b === null || String((o && o.method) || 'GET').toUpperCase() !== 'POST') return g.f0.apply(W, arguments);
+      var k = m[1] + '|' + b, n = Date.now(), c = g.memo[k], gap = n - g.touch > g.idle ? g.slow : g.every;
+      if (c !== undefined && n - (g.last[k] || 0) < gap) return Promise.resolve(new Response(c, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      g.last[k] = n;
+      return g.f0.apply(W, arguments).then(function (r) { if (r.ok) r.clone().text().then(function (t) { g.memo[k] = t; }, function () {}); return r; });
+    };
+  }
+  var wake = function () { var was = Date.now() - g.touch > g.idle; g.touch = Date.now(); if (was) g.last = {}; };
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (e) { document.addEventListener(e, wake, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) g.last = {}; });
+}
+
+  /* 4 Dec 2026 (user, Lot 261201006): a lot on 'EXT-1+2' must show on BOTH machines. The app code (EX_SRC, run on the phone) read only
+   * the first number of Extruder_Number → EXT-1 only. Patched here (no Apps Script): getLots_ gives one entry per machine (its own
+   * comment already expects 2 rows for a lot on both machines) · rtLotAny_ accepts any machine in the set. A text that is not found is
+   * left alone (window.__EXPLUS says which applied). */
+  function exPlus(h) {
+    var R = window.__EXPLUS = { ok: 0, miss: [] }, k = h.indexOf('EX_SRC = "'); if (k < 0) { R.miss.push('EX_SRC'); return h; }
+    var a = k + 9, i = a + 1; for (; i < h.length; i++) { var c = h.charAt(i); if (c === '\\') i++; else if (c === '"') break; }
+    var s; try { s = JSON.parse(h.slice(a, i + 1)); } catch (e) { R.miss.push('parse'); return h; }
+    var ALL = "const xs = String(v || '').match(/\\d+/g); return xs && xs.length ? xs.map(x => 'EXT-' + Number(x)) : [];";
+    var P = [
+      ["      extruder: h[CFG.LOT_EXT_COL] !== undefined ? extOf(r[h[CFG.LOT_EXT_COL]]) : ''\n    }))\n",
+       "      extruder: h[CFG.LOT_EXT_COL] !== undefined ? r[h[CFG.LOT_EXT_COL]] : ''\n    }))\n"
+       + "    .reduce((acc, l) => { const xs = String(l.extruder || '').match(/\\d+/g); (xs && xs.length ? xs : ['']).forEach(x => acc.push(Object.assign({}, l, { extruder: x ? 'EXT-' + Number(x) : '' }))); return acc; }, [])   // EXT-1+2 → EXT-1 and EXT-2\n"],
+      ["      const e = hh[CFG.LOT_EXT_COL] !== undefined ? exOf(r[hh[CFG.LOT_EXT_COL]]) : '';\n      if (e && e !== ext) continue;\n",
+       "      const es = hh[CFG.LOT_EXT_COL] !== undefined ? ((v) => { " + ALL + " })(r[hh[CFG.LOT_EXT_COL]]) : [];\n      if (es.length && es.indexOf(ext) < 0) continue;   // EXT-1+2 = either machine\n"],
+      ["    const e = h[CFG.LOT_EXT_COL] !== undefined ? extOf(r[h[CFG.LOT_EXT_COL]]) : '';\n    if (e && e !== ext) continue;\n",
+       "    const es = h[CFG.LOT_EXT_COL] !== undefined ? ((v) => { " + ALL + " })(r[h[CFG.LOT_EXT_COL]]) : [];\n    if (es.length && es.indexOf(ext) < 0) continue;   // EXT-1+2 = either machine\n"]];
+    P.forEach(function (p, j) { var n = s.split(p[0]).length - 1; if (n === 1) { s = s.replace(p[0], function () { return p[1]; }); R.ok++; } else R.miss.push('p' + j + ':' + n); });
+    if (!R.ok) return h;
+    var lit = JSON.stringify(s).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');   // every '<' as \\u003c: no tag or comment opener inside the page's script
+    return h.slice(0, a) + lit + h.slice(i + 1);
+  }
+  /* 4 Dec 2026 (user "ให้สามารถแก้ไข หมวดที่เพิ่มไปแล้วได้"): Admin → สาเหตุ: ปุ่มแก้หมวด (ประเภท / Plan type / Std / ใช้งาน)
+   * ของสาเหตุเดิม · บันทึกที่ Supabase exs_rt_type_edit (ไม่ผ่าน Apps Script) · ข้อความที่หาไม่เจอ = ไม่แก้ (window.__EXUI) */
+  var EXUI = [["(t.system ? '\u003csmall class=\"muted\">ระบบใช้\u003c/small>' : '\u003cbutton class=\"btn' + (t.active ? ' bad' : '') + '\" type=\"button\" data-act=\"ttog\"", "(t.system ? '\u003csmall class=\"muted\">ระบบใช้\u003c/small>' : '\u003cbutton class=\"btn\" type=\"button\" data-act=\"tedit\" data-v=\"' + esc(t.process) + '\"' + (a.saving ? ' disabled' : '') + '>แก้หมวด\u003c/button>' + '\u003cbutton class=\"btn' + (t.active ? ' bad' : '') + '\" type=\"button\" data-act=\"ttog\""], ["'\u003c/button>') + '\u003c/li>').join('') + '\u003c/ol>\u003c/section>';", "'\u003c/button>') + '\u003c/li>' + (a.edit === t.process ? typeEditor(a) : '')).join('') + '\u003c/ol>\u003c/section>';"], ["'\u003cp class=\"note\">ปิดใช้งาน = ไม่แสดงให้เลือกในแอปนี้", "'\u003cp class=\"note\">แก้หมวด = เปลี่ยนประเภท / Plan type / Std ของสาเหตุเดิม (ชื่อคงเดิม) · บันทึก Runtime เก่าที่ใช้สาเหตุนั้นจะนับตามหมวดใหม่ในรายงาน\u003cbr>ปิดใช้งาน = ไม่แสดงให้เลือกในแอปนี้"], ["async function typeToggle(p) {", "/* 4 Dec 2026 (user): แก้หมวดของสาเหตุที่มีอยู่ — Supabase exs_rt_type_edit (ไม่ผ่าน Apps Script) · ชื่อ (Process) ไม่เปลี่ยน */\nfunction typeEditor(a) {\n  const e = a.ed || {};\n  const chip = (act, v, on, label) => '\u003cbutton class=\"chip\" type=\"button\" role=\"radio\" data-act=\"' + act + '\" data-v=\"' + v + '\" aria-pressed=\"' + on + '\" aria-checked=\"' + on + '\">' + label + '\u003c/button>';\n  return '\u003cli style=\"list-style:none;padding:10px 12px;margin:4px 0 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--sunk)\">' +\n    '\u003cdiv style=\"font-size:13px;font-weight:700;margin-bottom:6px\">แก้หมวด · ' + esc(a.edit) + '\u003c/div>' +\n    '\u003cdiv class=\"chips\" role=\"radiogroup\" aria-label=\"ประเภท\">' + TYPES.map(x => chip('tety', x[0], e.type === x[0], '\u003cb style=\"color:' + COLOR[x[0]] + '\">' + x[1] + '\u003c/b>')).join('') + '\u003c/div>' +\n    (e.type === 'Planned-Downtime' ? '\u003clabel style=\"display:block;margin-top:8px;font-size:13px;font-weight:600\">Std (นาที) \u003csmall class=\"muted\">เกิน Std นับเป็น PD · ว่าง = ไม่มี Std\u003c/small>\u003cinput class=\"fld num\" id=\"rt-es\" type=\"number\" inputmode=\"numeric\" min=\"0\" max=\"1440\" value=\"' + esc(e.std) + '\" style=\"width:140px\">\u003c/label>' : '') +\n    '\u003cdiv class=\"chips\" role=\"radiogroup\" aria-label=\"Plan type\" style=\"margin-top:8px\">' + ['Planned', 'Unplanned'].map(v => chip('tepl', v, e.plan === v, v)).join('') + '\u003c/div>' +\n    '\u003cdiv class=\"chips\" role=\"radiogroup\" aria-label=\"สถานะ\" style=\"margin-top:8px\">' + [['1', 'ใช้งาน'], ['0', 'ปิดใช้งาน']].map(x => chip('teac', x[0], (e.active ? '1' : '0') === x[0], x[1])).join('') + '\u003c/div>' +\n    '\u003cp class=\"note\" style=\"margin-top:6px\">' + (e.uses == null ? 'กำลังนับบันทึก Runtime ที่ใช้สาเหตุนี้…' : e.uses ? 'มีบันทึก Runtime ใช้สาเหตุนี้ ' + e.uses + ' รายการ — ถ้าเปลี่ยนประเภท รายงานย้อนหลังจะนับรายการเหล่านี้เป็นประเภทใหม่' : 'ยังไม่มีบันทึก Runtime ที่ใช้สาเหตุนี้') + '\u003c/p>' +\n    '\u003cp class=\"err\">' + esc(e.err || '') + '\u003c/p>' +\n    '\u003cdiv style=\"display:flex;gap:8px\">\u003cbutton class=\"btn pri\" type=\"button\" data-act=\"tesave\" style=\"flex:1;min-height:46px\"' + (a.saving ? ' disabled' : '') + '>' +\n    (a.saving ? 'กำลังบันทึก…' : e.arm ? 'แตะอีกครั้งเพื่อยืนยัน (เปลี่ยนหมวด ' + e.uses + ' รายการเก่า)' : 'บันทึกหมวด') + '\u003c/button>' +\n    '\u003cbutton class=\"btn\" type=\"button\" data-act=\"tecan\">ยกเลิก\u003c/button>\u003c/div>\u003c/li>';\n}\nasync function exsRpc(fn, body) {\n  const r = await fetch(__EXS_SB + '/rest/v1/rpc/' + fn, { method: 'POST', cache: 'no-store',\n    headers: { apikey: __EXS_KEY, Authorization: 'Bearer ' + __EXS_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });\n  const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}\n  if (!r.ok) throw new Error((j && j.message) || ('เซิร์ฟเวอร์ตอบ ' + r.status));\n  return j;\n}\nfunction typeEditKeep() { const e = S.tadm && S.tadm.ed, s = document.getElementById('rt-es'); if (e && s) e.std = s.value; }\nasync function typeEditOpen(p) {\n  const a = S.tadm, t = (a.types || []).find(x => x.process === p); if (!t) return;\n  a.edit = p; a.arm = '';\n  const e = a.ed = { type: t.type, plan: t.plan || TPLAN[t.type] || 'Unplanned', std: t.stdMin ? String(t.stdMin) : '', active: t.active !== false, uses: null, err: '', arm: false };\n  render();\n  try { const r = await exsRpc('exs_rt_type_edit', { p_token: token(), p_process: p, p_type: t.type, p_plan: e.plan, p_std: 0, p_active: true, p_dry: true }); e.uses = r.uses; }\n  catch (x) { e.uses = 0; e.err = String(x.message).replace(/^\\w+: /, ''); }\n  if (S.tadm === a && a.ed === e && !typing()) render();\n}\nasync function typeEditSave() {\n  const a = S.tadm, e = a.ed, t = (a.types || []).find(x => x.process === a.edit); if (!e || !t) return;\n  typeEditKeep(); e.err = '';\n  const std = e.type === 'Planned-Downtime' ? Math.round(Number(e.std) || 0) : 0;\n  if (std \u003c 0 || std > 1440) { e.err = 'Std ต้องอยู่ระหว่าง 0–1440 นาที'; return render(); }\n  if (e.uses && e.type !== t.type && !e.arm) { e.arm = true; return render(); }\n  a.saving = true; render();\n  try {\n    const r = await exsRpc('exs_rt_type_edit', { p_token: token(), p_process: a.edit, p_type: e.type, p_plan: e.plan, p_std: std, p_active: !!e.active, p_dry: false });\n    toast('แก้หมวด ' + r.process + ' เป็น ' + r.type + (r.active ? '' : ' (ปิดใช้งาน)') + ' แล้ว'); a.edit = ''; a.ed = null;\n  } catch (x) { e.err = String(x.message).replace(/^\\w+: /, ''); e.arm = false; }\n  a.saving = false; await loadTypeAdmin();\n}\nasync function typeToggle(p) {"], ["    ttog: () => typeToggle(v)\n  }[b.dataset.act];", "    ttog: () => typeToggle(v),\n    tedit: () => typeEditOpen(v),\n    tety: () => { typeEditKeep(); const e = S.tadm.ed; e.type = v; e.plan = TPLAN[v] || e.plan; e.arm = false; e.err = ''; render(); },\n    tepl: () => { typeEditKeep(); S.tadm.ed.plan = v; render(); },\n    teac: () => { typeEditKeep(); S.tadm.ed.active = v === '1'; render(); },\n    tesave: typeEditSave,\n    tecan: () => { S.tadm.edit = ''; S.tadm.ed = null; render(); }\n  }[b.dataset.act];"]];
+  function exUi(h) {
+    var R = window.__EXUI = { ok: 0, miss: [] }, out = h;
+    for (var j = 0; j < EXUI.length; j++) if (out.split(EXUI[j][0]).length !== 2) R.miss.push('u' + (j + 1));
+    if (R.miss.length) return h;   // all or nothing: a half-patched admin page would break its clicks
+    EXUI.forEach(function (p) { var v = p[1]; out = out.replace(p[0], function () { return v; }); R.ok++; });
+    // the RPC address for the page code above (same values as this loader's)
+    return out.replace('async function exsRpc(fn, body) {', function () { return 'const __EXS_SB = ' + JSON.stringify(SB) + ', __EXS_KEY = ' + JSON.stringify(KEY) + ';\nasync function exsRpc(fn, body) {'; });
+  }
+  function boot(page) {
+    var C = { sb: SB, key: KEY, exec: EXEC, title: TITLE, lsk: LSK, hash: page.hash };
+    var head = '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+      + '<script>(' + bflGuard.toString() + ')("ext", ' + BUILD + ', {});<\/script>'
+      + '<script>(' + sashim.toString() + ')(' + JSON.stringify(C).replace(/</g, '\\u003c') + ');<\/script>'
+      + '<script>(' + stampGuard.toString() + ')();<\/script>';
+    // its own sign-in (the Apps Script page keeps 'extlog-token'; this one keeps 'extsa-token')
+    var h = page.html.replace(/extlog-token/g, 'extsa-token').replace(/<script(\s+src=["']https?:\/\/[^"']+["'])\s*>/gi, '<script$1 async>'), m;
+    try { h = exPlus(h); } catch (e) { window.__EXPLUS = { ok: 0, miss: ['error ' + (e && e.message)] }; }
+    try { h = exUi(h); } catch (e) { window.__EXUI = { ok: 0, miss: ['error ' + (e && e.message)] }; }
+    if ((m = /<head[^>]*>/i.exec(h))) h = h.slice(0, m.index + m[0].length) + head + h.slice(m.index + m[0].length);
+    else if ((m = /^\s*<!doctype[^>]*>/i.exec(h))) h = m[0] + head + h.slice(m[0].length);
+    else h = '<!DOCTYPE html>' + head + h;
+    document.open(); document.write(h); document.close();
+  }
+  function fail(e) {
+    var s = document.getElementById('gasp-msg'); if (!s) return;
+    s.innerHTML = '';
+    var t = document.createElement('div'); t.textContent = 'เปิดแอปไม่ได้: ' + (e && e.message || e); s.appendChild(t);
+    var r = document.createElement('button'); r.textContent = 'ลองใหม่'; r.onclick = function () { location.reload(); }; s.appendChild(r);
+    var a = document.createElement('a'); a.textContent = 'เปิดแบบเดิม'; a.href = '../ext-old/' + location.search; s.appendChild(a);
+  }
+  function later(f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(f, 0); }); else setTimeout(f, 0); }
+  function getPage(n) { return pageRpc(null, 15000).then(function (v) { if (!v || !v.html) throw new Error('ยังไม่มีหน้าแอปในฐานข้อมูล'); return v; }, function (e) { if (n < 3) return getPage(n + 1); throw e; }); }
+
+  var c = lsGet();
+  if (c && c.html && c.hash) {   // the kept page — but ask first (up to 6 s) whether it is still the newest
+    var done = false, wait = setTimeout(function () { if (!done) { done = true; later(function () { boot(c); }); } }, 6000);
+    pageRpc(c.hash, 6000).then(function (v) {
+      var fresh = v && !v.same && v.html && v.hash;
+      if (fresh) lsSet({ hash: v.hash, html: v.html, at: Date.now() });
+      if (done) return; done = true; clearTimeout(wait);
+      later(function () { boot(fresh ? v : c); });
+    }, function () { if (!done) { done = true; clearTimeout(wait); later(function () { boot(c); }); } });
+  } else getPage(0).then(function (v) { lsSet({ hash: v.hash, html: v.html, at: Date.now() }); later(function () { boot(v); }); }, fail);
+})();
+</script>
+</body>
+</html>
