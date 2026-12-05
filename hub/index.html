@@ -390,7 +390,7 @@ function deployHtml() {
   return '<div class="page"><div class="wrap" style="max-width:980px">'
     + '<div class="row" style="justify-content:space-between"><h2>Deploy</h2><button data-act="depReload">↻ โหลดใหม่</button></div>'
     + '<span class="muted small">เซิร์ฟเวอร์ตรวจ GitHub ทุก 2 นาที · ตรวจล่าสุด <b style="color:' + (late ? 'var(--bad)' : 'inherit') + '">' + esc(chk) + '</b>' + (st.paused ? ' · <b style="color:var(--amber)">หยุดชั่วคราว (เมนู D)</b>' : '') + (st.version ? ' · v' + esc(st.version) : '') + '</span>'
-    + ((st.note || []).length ? '<div class="card" style="margin-top:8px;font-size:13px">' + st.note.map(esc).join('<br>') + '</div>' : '')
+    + ([].concat(st.note || []).length ? '<div class="card" style="margin-top:8px;font-size:13px">' + [].concat(st.note).map(esc).join('<br>') + '</div>' : '')
     + '<div class="card sum" style="margin-top:10px"><table><tbody>' + repoRow('ui', 'หน้าแอป (UI)') + repoRow('kit', 'สคริปต์เซิร์ฟเวอร์ (kit)') + '</tbody></table></div>'
     + '<h3>SQL รอยืนยัน</h3>' + (P.length ? '<p class="muted small">อ่านคำสั่งก่อนกด · กด <b>ยืนยัน</b> แล้วเซิร์ฟเวอร์จะ backup ฐานข้อมูลก่อน แล้วรันภายใน 2–10 นาที (ไม่รันช่วง backup: 07:59–08:06, 19:59–20:06 และนาทีที่ 29–36 ทุกชั่วโมง) · ถ้าผิดพลาด ฐานข้อมูลจะไม่เปลี่ยน</p>' + pend : '<div class="card muted small">ไม่มี</div>')
     + (app ? '<h3>SQL ที่รันแล้ว (10 ล่าสุด)</h3><div class="card sum" style="overflow:auto"><table><thead><tr><th>ไฟล์</th><th>เวลา</th><th>ยืนยันโดย</th><th>backup ก่อนรัน</th></tr></thead><tbody>' + app + '</tbody></table></div>' : '')
