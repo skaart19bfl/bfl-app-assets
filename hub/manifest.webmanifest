@@ -1,6 +1,6 @@
 {
-  "name": "BFL Production Hub",
-  "short_name": "BFL Hub",
+  "name": "BFL Hub Local Server",
+  "short_name": "BFL Hub Local",
   "start_url": "./",
   "scope": "../",
   "display": "standalone",

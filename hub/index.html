@@ -83,12 +83,12 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - G.last > 30 * 60e3) check(); });
 })('hub', 2026112603);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BFL Production Hub</title>
+<title>BFL Hub Local Server</title>
 <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0F2744">
-<meta name="apple-mobile-web-app-title" content="BFL Hub">
+<meta name="apple-mobile-web-app-title" content="BFL Hub Local">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
@@ -198,7 +198,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const S = { view: 'loading', theme: LS.get('hub-theme', 'light'), shared: LS.get('hub-shared', false), session: LS.get('hub-session', null),
   names: [], pick: null, pin: '', pin1: '', oldPin: '', err: '', apps: [], open: {}, menu: false, sort: false, tab: 'home', admin: null, edit: null, busy: false,
   md: { list: null, tab: '', data: null, edit: null }, sum: sumFresh() };
-const PAGES = ['home', 'admin', 'md'];   // Hub pages (not apps)
+const PAGES = ['home', 'admin', 'md', 'req'];   // Hub pages (not apps)
 document.documentElement.dataset.theme = S.theme;
 
 async function rpc(fn, args) {
@@ -215,7 +215,7 @@ const tok = () => S.session && S.session.token;
 /* ---------- screens ---------- */
 const V = {};
 V.loading = () => '<div class="wrap"><div class="muted">กำลังโหลด…</div></div>';
-const brand = (sub) => '<div class="brand"><img class="logo" src="logo-128.png" alt="BFL Production"><div><b>BFL Production Hub</b><small>' + esc(sub || 'Production · Coating · NCP · วัตถุดิบ · Extruder · Packing') + '</small></div></div>';
+const brand = (sub) => '<div class="brand"><img class="logo" src="logo-128.png" alt="BFL Production"><div><b>BFL Hub Local Server</b><small>' + esc(sub || 'Production · Coating · NCP · วัตถุดิบ · Extruder · Packing') + '</small></div></div>';
 const errBox = () => S.err ? '<div class="err">' + esc(S.err) + '</div>' : '';
 const pinDots = (n) => '<div class="pin">' + [0, 1, 2, 3].map((i) => '<i class="' + (i < n ? 'on' : '') + '"></i>').join('') + '</div>';
 const pad = () => '<div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => '<button data-act="key" data-arg="' + d + '">' + d + '</button>').join('')
@@ -259,6 +259,7 @@ const TABI = {   // tab icons (inline SVG, 24x24 stroke) — picked by app key/n
   wh: '<path d="M3 10l9-6 9 6v10H3z"/><path d="M8 20v-7h8v7M8 16h8"/>',
   admin: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><path d="M17 5a3 3 0 0 1 0 6M19 14c1.5.7 2.3 2.4 2.5 5"/>',
   md: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+  req: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   dot: '<circle cx="12" cy="12" r="3"/>' };
 function tabIcon(t) {
   const k = String(t.key || '').toLowerCase(), n = String(t.name || '').toLowerCase(); let g = 'dot';
@@ -273,7 +274,7 @@ function tabIcon(t) {
   else if (/prod|ผลิต/.test(k + n)) g = 'prod';
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + TABI[g] + '</svg>';
 }
-const TABD = { home: 'สรุปรายวัน · ทางลัดไปแอปต่างๆ', admin: 'จัดการผู้ใช้และสิทธิ์', md: 'แก้ไขข้อมูลหลัก' };
+const TABD = { home: 'สรุปรายวัน · ทางลัดไปแอปต่างๆ', admin: 'จัดการผู้ใช้และสิทธิ์', md: 'แก้ไขข้อมูลหลัก', req: 'จำนวน request เข้าเซิร์ฟเวอร์ (tunnel / LAN)' };
 const CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function tabOrder(tabs) {   // saved order (per device) · tabs not in the list keep default order at the end
   const o = LS.get('hub-tab-order', []), ix = (k) => { const i = o.indexOf(k); return i < 0 ? 999 : i; };
@@ -296,7 +297,7 @@ function tabsBar(tabs) {
   return h + '</div>';
 }
 V.app = () => {
-  const me = S.session.me, tabs = [{ key: 'home', name: 'หน้าแรก' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin', name: 'ผู้ใช้' }, { key: 'md', name: 'ข้อมูลหลัก' }] : []);
+  const me = S.session.me, tabs = [{ key: 'home', name: 'หน้าแรก' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin', name: 'ผู้ใช้' }, { key: 'md', name: 'ข้อมูลหลัก' }, { key: 'req', name: 'Request' }] : []);
   return '<div id="shell"><div class="top"><img class="logo" src="logo-128.png" alt="BFL Production">'
     + '<div class="who"><b>' + esc(me.name) + '</b><small>' + esc(me.dept || '') + (S.session.shared ? ' · เครื่องประจำจุด ถึง ' + new Date(S.session.exp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '') + '</small></div>'
     + (!PAGES.includes(S.tab) ? '<button data-act="reload" title="โหลดแอปนี้ใหม่">↻<span class="hide-sm"> โหลดใหม่</span></button><button data-act="popout" title="เปิดแอปนี้ในแท็บใหม่">↗<span class="hide-sm"> แท็บใหม่</span></button>' : '')
@@ -312,6 +313,44 @@ function homeHtml() {
       : '<div class="card muted">ยังไม่ได้รับสิทธิ์ใช้แอปใด — แจ้ง Admin</div>')
     + sumHtml()
     + '<p class="muted small" style="margin-top:18px">แตะแอปเพื่อเปิด · สลับแอปได้จากแถบด้านบนโดยไม่ต้องโหลดใหม่ · ทุกแอปยังเปิดจากลิงก์เดิมได้เหมือนเดิม</p></div></div>';
+}
+/* ---------- Request (Hub Admin, 5 Dec 2026): requests that reach the factory server, counted every 10 min from the Caddy log ----------
+   tunnel = through the Cloudflare Worker bfl-srv (free plan 100,000 / day, day starts 07:00 Thai time) · LAN = factory WiFi (no limit) */
+async function loadReq() {
+  try { const r = await rpc('hub_srv_req', { p_token: tok(), p_days: 14 }); if (!r.ok) { if (r.error === 'AUTH') return expired(); return toast(r.error, true); } S.req = r; }
+  catch (e) { S.req = { err: e.message }; }
+  if (S.tab === 'req') render();
+}
+function reqHtml() {
+  const R = S.req, nf = (v) => Number(v || 0).toLocaleString('en-US');
+  if (!R) return '<div class="page"><div class="wrap muted">กำลังโหลด…</div></div>';
+  if (R.err) return '<div class="page"><div class="wrap" style="max-width:860px"><h2>Request</h2><div class="card muted">ยังไม่มีข้อมูล — ' + esc(R.err) + '<br>(เซิร์ฟเวอร์ต้องกดเมนู H ก่อน 1 ครั้ง)</div><button data-act="reqReload" style="margin-top:10px">↻ โหลดใหม่</button></div></div>';
+  const lim = R.limit || 100000, t = Number(R.today.tunnel || 0), l = Number(R.today.lan || 0), pct = Math.min(100, t * 100 / lim);
+  const col = t >= 70000 ? '#dc2626' : t >= 50000 ? 'var(--amber)' : 'var(--ok, #16a34a)';
+  const th = (d) => new Date(d).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false });
+  // hourly chart (07:00 -> 06:00 next day, Thai time), stacked tunnel / LAN
+  const H = R.hours || [], mx = Math.max(10, ...H.map((x) => x.t + x.l)), W = 720, PH = 150, bw = W / 24;
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + (PH + 22) + '" style="width:100%;height:auto" role="img" aria-label="request รายชั่วโมง">';
+  H.forEach((x, i) => {
+    const ht = x.t * PH / mx, hl = x.l * PH / mx, X = i * bw + 2;
+    svg += '<rect x="' + X + '" y="' + (PH - ht) + '" width="' + (bw - 4) + '" height="' + ht + '" rx="2" fill="var(--blue)"><title>' + th(x.hr) + ' tunnel ' + nf(x.t) + '</title></rect>';
+    svg += '<rect x="' + X + '" y="' + (PH - ht - hl) + '" width="' + (bw - 4) + '" height="' + hl + '" rx="2" fill="var(--line2)"><title>' + th(x.hr) + ' LAN ' + nf(x.l) + '</title></rect>';
+    if (i % 3 === 0) svg += '<text x="' + (X + bw / 2 - 2) + '" y="' + (PH + 16) + '" font-size="11" text-anchor="middle" fill="var(--muted)">' + th(x.hr).slice(0, 2) + '</text>';
+  });
+  svg += '</svg>';
+  const days = (R.days || []).map((d) => '<tr><td>' + esc(new Date(d.day + 'T00:00:00Z').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'UTC' })) + '</td><td class="n">' + nf(d.t) + '</td><td class="n">' + (100 * d.t / lim).toFixed(0) + '%</td><td class="n">' + nf(d.l) + '</td></tr>').join('');
+  const paths = (R.paths || []).map((x) => '<tr><td style="word-break:break-all">' + esc(x.path) + '</td><td class="n">' + nf(x.t) + '</td><td class="n">' + nf(x.l) + '</td></tr>').join('');
+  return '<div class="page"><div class="wrap" style="max-width:860px">'
+    + '<div class="row" style="justify-content:space-between"><h2>Request เข้าเซิร์ฟเวอร์</h2><button data-act="reqReload">↻ โหลดใหม่</button></div>'
+    + '<span class="muted small">นับทุก 10 นาทีจาก log ของเซิร์ฟเวอร์ · อัปเดตล่าสุด ' + esc(R.updated || '-') + ' · วันของ Cloudflare เริ่มนับใหม่ 07:00</span>'
+    + '<div class="card" style="margin-top:10px"><div class="row" style="justify-content:space-between;align-items:baseline"><b>ผ่าน tunnel วันนี้</b><span style="font-size:24px;font-weight:700;font-variant-numeric:tabular-nums">' + nf(t) + ' <small class="muted" style="font-size:13px">/ ' + nf(lim) + '</small></span></div>'
+    + '<div style="height:12px;border-radius:99px;background:var(--line);margin:8px 0;overflow:hidden"><div style="height:100%;width:' + pct.toFixed(1) + '%;background:' + col + '"></div></div>'
+    + '<div class="row muted small" style="justify-content:space-between"><span>' + pct.toFixed(1) + '% ของโควตาฟรี · เกิน 70,000 มีแจ้งเตือน · เกิน 100,000 ลิงก์ tunnel ใช้ไม่ได้ถึง 07:00</span><span>ผ่าน LAN วันนี้: <b>' + nf(l) + '</b></span></div></div>'
+    + '<h3>รายชั่วโมง (วันนี้ 07:00 → 06:00) <span class="small"><span style="color:var(--blue)">■</span> tunnel <span style="color:var(--line2)">■</span> LAN</span></h3><div class="card">' + svg + '</div>'
+    + '<h3>ย้อนหลัง 14 วัน</h3><div class="card sum" style="overflow:auto"><table><thead><tr><th>วัน (เริ่ม 07:00)</th><th class="n">tunnel</th><th class="n">% โควตา</th><th class="n">LAN</th></tr></thead><tbody>' + (days || '<tr><td colspan="4" class="muted">ยังไม่มีข้อมูล</td></tr>') + '</tbody></table></div>'
+    + '<h3>ใช้ request มากที่สุดวันนี้ (20 อันดับ)</h3><div class="card sum" style="overflow:auto"><table><thead><tr><th>ส่วนที่เรียก</th><th class="n">tunnel</th><th class="n">LAN</th></tr></thead><tbody>' + (paths || '<tr><td colspan="3" class="muted">ยังไม่มีข้อมูล</td></tr>') + '</tbody></table></div>'
+    + '<p class="muted small" style="margin-top:12px">rpc/… = ฟังก์ชันที่แอปเรียก · page/… = ไฟล์หน้าแอป (โหลดครั้งแรก / หลังอัปเดต) · fn/… = Edge Function · ถ้าอันดับ 1 เป็นการเรียกซ้ำบ่อย ๆ (polling) ลดได้ด้วยการตั้งรอบให้ห่างขึ้น</p>'
+    + '</div></div>';
 }
 function adminHtml() {
   const A = S.admin;
@@ -449,6 +488,7 @@ function render() {
   if (S.tab === 'home') { st.insertAdjacentHTML('beforeend', homeHtml()); loadSum(); }
   else if (S.tab === 'admin') st.insertAdjacentHTML('beforeend', adminHtml());
   else if (S.tab === 'md') st.insertAdjacentHTML('beforeend', mdHtml());
+  else if (S.tab === 'req') st.insertAdjacentHTML('beforeend', reqHtml());
 }
 async function openApp(key, force) {
   const a = S.apps.find((x) => x.key === key); if (!a) return;
@@ -566,6 +606,7 @@ function loadSum(force) { if (!sumOk()) return; const m = S.sum.month || ''; SUM
 
 /* ---------- actions ---------- */
 const ACT = {
+  async reqReload() { await loadReq(); },
   sumMo(k) { const M = S.sum; if (!S.sumNow) return; M.err = {}; M.month = monthShift(M.month || S.sumNow, +k); const lo = monthShift(S.sumNow, -1);   // เฉพาะเดือนปัจจุบัน + เดือนก่อนหน้า 1 เดือน
     if (M.month > S.sumNow) M.month = S.sumNow; if (M.month < lo) M.month = lo; render(); loadSum(); },
   sumReload() { loadSum(true); },
@@ -616,12 +657,13 @@ const ACT = {
   async logout() { const t = tok(); clearSession(); if (t) rpc('hub_logout', { p_token: t }).catch(() => {}); start(); },
   menu() { S.menu = !S.menu; if (!S.menu) S.sort = false; render(); },
   sort() { S.sort = !S.sort; render(); },
-  mv(a) { const [k, d] = String(a).split(','), me = S.session.me, all = [{ key: 'home' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin' }, { key: 'md' }] : []);
+  mv(a) { const [k, d] = String(a).split(','), me = S.session.me, all = [{ key: 'home' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin' }, { key: 'md' }, { key: 'req' }] : []);
     const L = tabOrder(all).map((t) => t.key), i = L.indexOf(k), j = i + (+d); if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; LS.set('hub-tab-order', L); render(); },
   async tab(k) {
     S.menu = false; S.sort = false; S.tab = k; S.edit = null; render();
     if (k === 'admin') { await loadAdmin(); return; }
     if (k === 'md') { await mdLoadList(); return; }
+    if (k === 'req') { await loadReq(); return; }
     if (k !== 'home') await openApp(k).catch((e) => toast(e.message, true));
   },
   // some apps (e.g. ones that need a Google sign-in) may not open inside a frame on every phone → open in a new tab, signed in the same way
