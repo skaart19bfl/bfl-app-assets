@@ -2,7 +2,99 @@
 <html lang="th" data-theme="light">
 <head>
 <base target="_top">
-<meta charset="utf-8"><script>(function bflGuard(APP, BUILD, OPT) { /* BFL version guard — 23 พ.ย. 2026 (ผู้ใช้ "A, B และให้บังคับ อัพเวอร์ชั่น ไม่งั้นเข้าไม่ได้")
+<meta charset="utf-8"><script>(function bflGov() { /* BFL request governor v1 (6 Dec 2026, owner: "ถ้าลดไปทำเลย"): fewer requests through the Cloudflare tunnel.
+ * 1. Nobody touched the screen for 30 min -> background "read" calls wait (no network) until someone taps or the tab comes back on screen;
+ *    a waiting call is sent ONCE then (same address + body = one call shared by every waiter). Saves / logins are never held.
+ * 2. The same background read call failed 3 times in a row -> paused 10 min (answered "503 paused" without network); a tap reopens it.
+ * 3. Runaway guard: the same background call more than 20 times in a minute (a page bug looping) -> paused 2 min.
+ * "Background" = no tap / key in this page or any BFL page of this browser in the last 5 s. Live screens: localStorage bfl-live = '1' (Hub > ผู้ใช้งานตอนนี้). */
+  var W = window;
+  if (W.__bflGov) return;
+  var IDLE = 30 * 60e3, USER = 5e3, TRIP = 3, OPEN = 10 * 60e3;
+  var WRITE = /(commit|save|put|add|ins|upsert|upd|del|remove|cancel|submit|flush|edit|set|close|open|start|stop|confirm|approve|reject|redeem|login|logout|kick|block|ack|post|log|move|issue|receive|scan|print|create|new|done|fix|reset|mark|send|upload)/i;
+  var G = W.__bflGov = { f0: W.fetch, touch: Date.now(), held: [], trip: {}, rate: {}, stat: { sent: 0, held: 0, merged: 0, blocked: 0, runaway: 0 } };
+  var LS = null; try { LS = W.localStorage; } catch (e) { /* storage blocked */ }
+  function shared() { try { return +(LS && LS.getItem('bfl-touch')) || 0; } catch (e) { return 0; } }
+  function last() { return Math.max(G.touch, shared()); }
+  function live() { try { return !!(LS && LS.getItem('bfl-live') === '1'); } catch (e) { return false; } }
+  function idle() { return !live() && Date.now() - last() > IDLE; }
+  function urlOf(u) { return typeof u === 'string' ? u : (u && u.url) || String(u || ''); }
+  function server(url) { return /\/(rest|functions)\/v1\//.test(url); }
+  function key(url, o) { var m = /\/(rest|functions)\/v1\/([^?#]*)/.exec(url); return (m ? m[2] : url) + '|' + (o && typeof o.body === 'string' ? o.body : ''); }
+  function writeish(url, o) {
+    var b = o && typeof o.body === 'string' ? o.body.slice(0, 400) : '';
+    var meth = String((o && o.method) || 'GET').toUpperCase();
+    if (/\/rest\/v1\/(?!rpc\/)/.test(url) && meth !== 'GET' && meth !== 'HEAD') return true;   // table write
+    var m = /\/(?:rest\/v1\/rpc|functions\/v1)\/([a-z0-9_-]+)/i.exec(url), name = m ? m[1] : '';
+    if (/_stamp$|_poll$|_ping$|^app_ver_min$|_status$/.test(name)) return false;               // known background reads
+    var act = /"(?:fn|action|op|cmd|p_fn|p_action)"\s*:\s*"([^"]+)"/.exec(b);
+    return WRITE.test(act ? act[1] : name);
+  }
+  function release() {
+    var list = G.held; G.held = []; if (!list.length) return;
+    var byKey = {};
+    list.forEach(function (h) { (byKey[h.k] = byKey[h.k] || []).push(h); });
+    Object.keys(byKey).forEach(function (k) {
+      var hs = byKey[k], first = hs[0];
+      G.stat.merged += hs.length - 1;
+      send(first.a, first.k).then(function (r) { hs.forEach(function (h, i) { h.ok(i ? r.clone() : r); }); }, function (e) { hs.forEach(function (h) { h.no(e); }); });
+    });
+  }
+  function send(a, k) {
+    G.stat.sent++;
+    return G.f0.apply(W, a).then(function (r) {
+      if (r.status >= 400 && r.status !== 401) bad(k); else delete G.trip[k];
+      return r;
+    }, function (e) { bad(k); throw e; });
+  }
+  function bad(k) { var t = G.trip[k] = G.trip[k] || { n: 0, until: 0 }; t.n++; if (t.n >= TRIP) { t.until = Date.now() + OPEN; try { console.warn('[bfl-gov] paused 10 min after ' + t.n + ' errors:', k.split('|')[0]); } catch (e) { /* none */ } } }
+  W.fetch = function (u, o) {
+    var url = urlOf(u), a = arguments;
+    if (!server(url) || Date.now() - last() < USER || writeish(url, o)) return G.f0.apply(W, a);   // not ours / a person is here / a save: as before
+    var k = key(url, o), t = G.trip[k];
+    if (t && t.until > Date.now()) {
+      G.stat.blocked++;
+      return Promise.resolve(new Response(JSON.stringify({ message: 'paused after repeated errors - tap to retry', code: 'BFL_PAUSED' }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
+    }
+    if (idle() || (W.top !== W && (function () { try { return W.top.__bflGov && W.top.__bflGov.isIdle(); } catch (e) { return false; } })())) {
+      G.stat.held++; show();
+      return new Promise(function (ok, no) { G.held.push({ a: a, k: k, ok: ok, no: no }); });
+    }
+    var n = Date.now(), q = G.rate[k];
+    if (!q || n - q.t > 60e3) q = G.rate[k] = { t: n, n: 0 };
+    if (++q.n > 20) {
+      G.trip[k] = { n: TRIP, until: n + 2 * 60e3 }; G.stat.runaway++; q.n = 0; q.t = n;
+      try { console.warn('[bfl-gov] same call 20+ times in a minute - paused 2 min:', k.split('|')[0]); } catch (e) { /* none */ }
+      return Promise.resolve(new Response(JSON.stringify({ message: 'paused: too many repeats', code: 'BFL_RUNAWAY' }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return send(a, k);
+  };
+  G.isIdle = idle;
+  var lastWrite = 0;
+  function wake() {
+    var was = idle();
+    G.touch = Date.now();
+    if (G.touch - lastWrite > 15e3) { lastWrite = G.touch; try { LS && LS.setItem('bfl-touch', String(G.touch)); } catch (e) { /* none */ } }
+    G.trip = {};
+    hide();
+    if (was || G.held.length) release();
+  }
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (e) { W.addEventListener(e, wake, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && G.held.length && !idle()) release(); });
+  W.addEventListener('storage', function (e) { if (e.key === 'bfl-touch' && !idle()) { G.trip = {}; hide(); release(); } });   // a tap in another BFL page/frame
+  setInterval(function () { if (!idle() && G.held.length) release(); }, 15e3);
+  // banner: top window only (frames inside the Hub stay quiet)
+  var bar = null;
+  function show() {
+    if (W.top !== W || bar || !document.body) return;
+    bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483647;background:#0F2744;color:#fff;padding:10px 16px;border-radius:14px;font:600 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw;text-align:center;cursor:pointer';
+    bar.textContent = '⏸ หยุดดึงข้อมูลชั่วคราว (ไม่มีคนใช้ 30 นาที) · แตะที่ไหนก็ได้เพื่อใช้งานต่อ';
+    document.body.appendChild(bar);
+  }
+  function hide() { if (bar) { try { bar.remove(); } catch (e) { /* none */ } bar = null; } }
+})();</script><script>(function bflGuard(APP, BUILD, OPT) { /* BFL version guard — 23 พ.ย. 2026 (ผู้ใช้ "A, B และให้บังคับ อัพเวอร์ชั่น ไม่งั้นเข้าไม่ได้")
  * ทุกคำขอไป Supabase ติด x-client-info: bfl/<app>/<build> · ทุกคำขอไป Apps Script ติด av · ทุก 10 นาที (และเมื่อกลับมาที่แท็บ) ถาม app_ver_min
  * เวอร์ชันนี้ต่ำกว่าที่กำหนด / Supabase หรือ Apps Script ตอบ APP_UPDATE / (แอปที่โหลดผ่าน boot.js) หน้าใน Apps Script เปลี่ยน
  * → ขึ้นหน้าบังคับโหลดใหม่ และหยุดส่งคำขอทั้งหมด */
@@ -106,6 +198,7 @@
   button.primary:disabled { opacity:.45; cursor:default; }
   button.ghost { background:transparent; }
   button.danger { color:var(--bad); }
+  .wbad { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; background:var(--bad); color:#fff; font-size:12px; font-weight:700; }
   button.link { min-height:0; padding:0 4px; border:0; background:none; color:var(--muted); }
   input, select { width:100%; min-height:46px; border:2px solid var(--line2); border-radius:12px; padding:8px 12px; background:var(--card); }
   label { display:flex; flex-direction:column; gap:4px; font-size:14px; color:var(--muted); }
@@ -288,11 +381,11 @@ function tabsBar(tabs) {
   const L = tabOrder(tabs), cur = L.find((t) => t.key === S.tab) || L[0];
   const detail = (t) => TABD[t.key] || (t.frame === false ? 'เปิดเป็นแท็บใหม่ ↗' : (document.querySelector('iframe[data-app="' + t.key + '"]') ? 'เปิดอยู่ · สลับได้ทันที' : 'แตะเพื่อเปิด'));
   const live = (t) => !TABD[t.key] && t.frame !== false && document.querySelector('iframe[data-app="' + t.key + '"]');
-  let h = '<div class="tabs"><button class="tabbtn' + (S.menu ? ' open' : '') + '" data-act="menu" aria-expanded="' + !!S.menu + '">' + tabIcon(cur) + '<span class="nm">' + esc(cur.name) + '</span><span class="cnt">' + L.length + ' เมนู</span>' + CHEV + '</button>';
+  let h = '<div class="tabs"><button class="tabbtn' + (S.menu ? ' open' : '') + '" data-act="menu" aria-expanded="' + !!S.menu + '">' + tabIcon(cur) + '<span class="nm">' + esc(cur.name) + '</span><span class="cnt">' + L.length + ' เมนู</span>' + (S.watch && S.session && S.session.me && S.session.me.is_admin ? '<span class="wbad" title="การเข้าใช้ผิดปกติ — ดูที่ ผู้ใช้งานตอนนี้">⚠ ' + S.watch + '</span>' : '') + CHEV + '</button>';
   if (S.menu) {
     h += '<div class="tabscrim" data-act="menu"></div><div class="tabmenu"><div class="mh"><span>' + (S.sort ? 'จัดลำดับเมนู' : 'เมนูทั้งหมด') + '</span><button data-act="sort" class="' + (S.sort ? 'on' : '') + '">' + (S.sort ? '✓ เสร็จ' : '⇅ จัดลำดับ') + '</button></div><div class="mg">'
       + L.map((t, i) => {
-        const body = '<span class="ic">' + tabIcon(t) + '</span><span class="tx"><b>' + esc(t.name) + '</b><small>' + esc(detail(t)) + '</small></span>' + (live(t) ? '<span class="st" title="เปิดอยู่"></span>' : '');
+        const body = '<span class="ic">' + tabIcon(t) + '</span><span class="tx"><b>' + esc(t.name) + '</b><small>' + esc(detail(t)) + '</small></span>' + (t.key === 'sess' && S.watch ? '<span class="wbad" title="การเข้าใช้ผิดปกติที่ยังไม่ได้ดู">⚠ ' + S.watch + '</span>' : '') + (live(t) ? '<span class="st" title="เปิดอยู่"></span>' : '');
         return S.sort
           ? '<div class="row2"><div class="it' + (S.tab === t.key ? ' on' : '') + '">' + body + '</div><button class="mv" data-act="mv" data-arg="' + esc(t.key) + ',-1"' + (i === 0 ? ' disabled' : '') + ' title="เลื่อนขึ้น">▲</button><button class="mv" data-act="mv" data-arg="' + esc(t.key) + ',1"' + (i === L.length - 1 ? ' disabled' : '') + ' title="เลื่อนลง">▼</button></div>'
           : '<button class="it' + (S.tab === t.key ? ' on' : '') + '" data-act="tab" data-arg="' + esc(t.key) + '">' + body + '</button>';
@@ -320,6 +413,7 @@ function homeHtml() {
 }
 /* ---------- ผู้ใช้งานตอนนี้ (Hub Admin, 5 Dec 2026): who is signed in, on which device · sign out · block device / user ---------- */
 async function loadSess() {
+  rpc('hub_watch_list', { p_token: tok() }).then((w) => { S.watchList = w && w.ok ? w : null; if (w && w.ok) S.watch = (w.alerts || []).filter((a) => !a.ack_at).length; if (S.tab === 'sess') render(); }, () => { S.watchList = null; });
   try { const r = await rpc('hub_sess_list', { p_token: tok() }); if (!r.ok) { if (r.error === 'AUTH') return expired(); return toast(r.error, true); } S.sess = r; }
   catch (e) { if (e.message === 'AUTH') return expired(); S.sess = { err: e.message }; }
   if (S.tab === 'sess') render();
@@ -331,6 +425,26 @@ function uaName(ua) {
   const m = /Android [\d.]+; ([^;)]+)/.exec(ua); return d + (m && !/^K$/.test(m[1]) ? ' (' + m[1].trim() + ')' : '') + (b ? ' · ' + b : '');
 }
 function agoTh(t) { const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000)); return m < 1 ? 'เมื่อสักครู่' : m < 60 ? m + ' นาทีที่แล้ว' : m < 1440 ? Math.floor(m / 60) + ' ชม.ที่แล้ว' : Math.floor(m / 1440) + ' วันที่แล้ว'; }
+const WFLAG = { new_device: 'เครื่องใหม่ของผู้ใช้นี้', admin_new_device: 'Admin เข้าจากเครื่องใหม่', no_device: 'ไม่มีรหัสเครื่อง (หน้าเก่า / เรียก API ตรง)', many_devices: 'ใช้ 3 เครื่องขึ้นไปใน 24 ชม.', after_fails: 'เข้าได้หลังใส่ PIN ผิด 3+ ครั้ง', many_fails: 'ใส่ PIN ผิดหลายครั้ง', ip_many_fails: 'IP เดียวใส่ PIN ผิด 10 ครั้ง', unknown_user: 'รหัสผู้ใช้ไม่มีในระบบ', blocked_user: 'ผู้ใช้ที่ถูก block พยายามเข้า', blocked_device: 'เครื่องที่ถูก block พยายามเข้า', night: 'เข้าช่วงกลางคืน' };
+function watchHtml() {
+  const W = S.watchList;
+  if (!W) return '';
+  const tm = (t) => new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const row = (e) => '<div class="row" style="justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)' + (e.ack_at ? ';opacity:.55' : '') + '"><span><b>' + esc(e.user_name || e.user_id || '-') + '</b> ' + (e.ok ? '<span class="tag">เข้าได้</span>' : '<span class="tag" style="color:var(--bad)">ไม่ผ่าน</span>') + ' <small class="muted">' + esc(tm(e.at)) + '</small><br>'
+    + (e.flags || []).map((f) => '<span class="tag" style="border-color:var(--bad);color:var(--bad)">' + esc(WFLAG[f] || f) + '</span>').join(' ')
+    + '<br><small class="muted">' + esc([e.dev_name || (e.dev ? 'เครื่อง ' + String(e.dev).slice(0, 6) : 'ไม่มีรหัสเครื่อง'), uaName(e.ua), (e.via === 'tunnel' ? 'tunnel ' : 'LAN ') + (e.ip || ''), e.ack_at ? 'ดูแล้วโดย ' + (e.ack_by || '') : ''].filter(Boolean).join(' · ')) + '</small></span>'
+    + (e.ack_at || !(e.flags || []).length ? '' : '<button data-act="watchAck" data-arg="' + e.id + '">ดูแล้ว</button>') + '</div>';
+  const open = (W.alerts || []).filter((a) => !a.ack_at), seen = (W.alerts || []).filter((a) => a.ack_at);
+  return '<h3>การเข้าใช้ผิดปกติ' + (open.length ? ' <span class="wbad">' + open.length + '</span>' : '') + '</h3><div class="card"' + (open.length ? ' style="border-color:var(--bad)"' : '') + '>'
+    + (open.length ? open.map(row).join('') + '<div class="row" style="justify-content:flex-end;margin-top:8px"><button data-act="watchAckAll">ดูแล้วทั้งหมด</button></div>' : '<span class="muted small">ไม่มีรายการใหม่ (14 วัน)</span>')
+    + (seen.length ? '<details style="margin-top:8px"><summary class="muted small">ดูแล้ว ' + seen.length + ' รายการ</summary>' + seen.map(row).join('') + '</details>' : '')
+    + '<details style="margin-top:8px"><summary class="muted small">การเข้าใช้ล่าสุด 60 ครั้ง</summary>' + (W.recent || []).map(row).join('') + '</details>'
+    + '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><small class="muted">แจ้งเมื่อมีคนเข้าช่วงกลางคืน:</small><b>' + esc(W.night ? W.night.replace('-', ':00–') + ':00 น.' : 'ปิด') + '</b><button class="link" data-act="watchNight">เปลี่ยน</button></div></div>';
+}
+function liveHtml() {
+  let on = false; try { on = localStorage.getItem('bfl-live') === '1'; } catch (e) { /* none */ }
+  return '<h3>เครื่องนี้</h3><div class="card row" style="justify-content:space-between;gap:10px"><span><b>จอโชว์ค่าสด: ' + (on ? 'เปิด' : 'ปิด') + '</b><br><small class="muted">ปิด (ปกติ) = ไม่มีคนแตะ 30 นาที แอปหยุดดึงข้อมูลเองเพื่อประหยัด request · เปิด = ดึงตลอด ใช้กับจอที่ต้องโชว์ค่าตลอดกะเท่านั้น</small></span><button data-act="liveToggle">' + (on ? 'ปิด' : 'เปิด') + '</button></div>';
+}
 function sessHtml() {
   const R = S.sess;
   if (!R) return '<div class="page"><div class="wrap muted">กำลังโหลด…</div></div>';
@@ -350,9 +464,11 @@ function sessHtml() {
     + '<div class="row" style="justify-content:space-between"><h2>ผู้ใช้งานตอนนี้</h2><button data-act="sessReload">↻ โหลดใหม่</button></div>'
     + '<span class="muted small">' + ss.length + ' session ที่ยัง login อยู่ · <span style="color:#16a34a">●</span> ใช้งานใน 5 นาที: ' + online + ' · <span style="color:var(--amber)">●</span> ใน 1 ชม. · หน้า Hub ส่งสัญญาณทุก 3 นาทีขณะเปิดอยู่</span>'
     + '<div class="card sum" style="margin-top:10px;overflow:auto"><table><thead><tr><th>ผู้ใช้</th><th>เครื่อง</th><th>ทาง / IP</th><th>ล่าสุด</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" class="muted">ไม่มีใคร login</td></tr>') + '</tbody></table></div>'
+    + watchHtml()
     + '<h3>เครื่องที่ถูก block</h3><div class="card">' + (bdev.length ? bdev.map((d) => '<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>' + esc(d.name || 'ไม่มีชื่อ') + '</b> <small class="muted">' + esc(uaName(d.last_ua)) + ' · ล่าสุด ' + esc(d.last_user || '-') + ' · block โดย ' + esc(d.blocked_by || '-') + '</small></span><button data-act="devUnblock" data-arg="' + esc(d.dev) + '">ยกเลิก block</button></div>').join('') : '<span class="muted small">ไม่มี</span>') + '</div>'
     + '<h3>ผู้ใช้ที่ถูก block</h3><div class="card">' + ((R.blocked_users || []).length ? R.blocked_users.map((u) => '<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>' + esc(u.name) + '</b> <small class="muted">' + esc(u.dept || '') + '</small></span><button data-act="userUnblock" data-arg="' + esc(u.id) + '">ยกเลิก block</button></div>').join('') : '<span class="muted small">ไม่มี</span>') + '</div>'
     + (ndev.length ? '<h3>เครื่องที่ตั้งชื่อไว้</h3><div class="card">' + ndev.map((d) => '<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>' + esc(d.name) + '</b> <small class="muted">' + esc(uaName(d.last_ua)) + ' · ' + esc(d.last_user || '-') + (d.last_at ? ' · ' + esc(agoTh(d.last_at)) : '') + '</small></span><button data-act="sessName" data-arg="' + esc(d.dev) + '">เปลี่ยนชื่อ</button></div>').join('') + '</div>' : '')
+    + liveHtml()
     + '<p class="muted small" style="margin-top:12px">รู้ว่าเครื่องไหนเป็นของใคร: ชื่อผู้ใช้มาจากการ login · ชนิดเครื่อง/เบราว์เซอร์มาจากมือถือเอง · IP ของ LAN คือเครื่องในโรงงาน (192.168…) ของ tunnel คือเน็ตมือถือ/WiFi ข้างนอก · <b>ตั้งชื่อเครื่อง</b> (✎) เช่น “แท็บเล็ต QC-1” ชื่อจะขึ้นบนหัวจอของเครื่องนั้นด้วย'
     + '<br>ออกจากระบบ = เครื่องนั้นกลับไปหน้า login (ภายใน 3 นาที หรือทันทีที่กดอะไร) · block เครื่อง = ออก + login จากเครื่องนั้นไม่ได้ (ถ้าล้างข้อมูลเบราว์เซอร์ เครื่องจะได้รหัสใหม่ — ให้ block ผู้ใช้แทน) · block ผู้ใช้ = ปิดบัญชีนั้นทุกเครื่อง</p>'
     + '</div></div>';
@@ -780,6 +896,8 @@ async function loadSumPart(k, m, force) {
   const M = S.sum, c = M.cache[k][m || S.sumNow || ''];
   if (M.busy[k] || (c && !force && Date.now() - c.got < 5 * 60e3)) return;
   if (M.err[k] && !force && !c) return;   // ล้มเหลวแล้ว: ไม่ลองซ้ำเองทุกครั้งที่วาดหน้า รอกด ↻ หรือเปลี่ยนเดือน
+  M.at = M.at || {}; if (!force && Date.now() - (M.at[k] || 0) < 30e3) return;   // 6 Dec 2026: at most once per 30 s per part (an answer without "month" made render -> load -> render loop)
+  M.at[k] = Date.now();
   M.busy[k] = true; M.err[k] = '';
   try {
     const r = await rpc('hub_sum_' + k, { p_token: tok(), p_month: m || null });
@@ -795,6 +913,10 @@ const ACT = {
   async depOk(id) { const x = ((S.dep && S.dep.pending) || []).find((p) => String(p.id) === String(id)); if (!x || !confirm('ยืนยันให้รัน SQL นี้บนเซิร์ฟเวอร์จริง?\n\n' + x.file + '\n\nเซิร์ฟเวอร์จะ backup ก่อนรัน')) return; try { const r = await rpc('hub_deploy_approve', { p_token: tok(), p_id: Number(id) }); if (!r.ok) return toast(r.error, true); toast('ยืนยันแล้ว — รอเซิร์ฟเวอร์รัน (ไม่เกิน ~10 นาที)'); } catch (e) { toast(e.message, true); } await loadDeploy(); },
   async depNo(id) { if (!confirm('ไม่ใช้ SQL นี้? (จะไม่ถูกรัน)')) return; try { const r = await rpc('hub_deploy_reject', { p_token: tok(), p_id: Number(id) }); if (!r.ok) return toast(r.error, true); toast('ยกเลิกแล้ว'); } catch (e) { toast(e.message, true); } await loadDeploy(); },
   async sessReload() { await loadSess(); },
+  async watchAck(id) { await sessDo('hub_watch_ack', { p_id: +id }, 'บันทึกว่าดูแล้ว'); },
+  async watchAckAll() { if (confirm('บันทึกว่าดูแล้วทุกรายการ?')) await sessDo('hub_watch_ack', { p_id: null }, 'บันทึกว่าดูแล้วทั้งหมด'); },
+  async watchNight() { const v = prompt('ช่วงกลางคืนที่ให้แจ้ง (ชั่วโมงเริ่ม-ชั่วโมงจบ เช่น 22-05) · เว้นว่าง = ปิด', (S.watchList && S.watchList.night) || ''); if (v !== null) await sessDo('hub_watch_cfg', { p_night: v.trim() }, 'บันทึกแล้ว'); },
+  liveToggle() { let on = false; try { on = localStorage.getItem('bfl-live') === '1'; if (on) localStorage.removeItem('bfl-live'); else localStorage.setItem('bfl-live', '1'); } catch (e) { return toast('เบราว์เซอร์นี้เก็บค่าไม่ได้', true); } toast(on ? 'ปิดจอโชว์ค่าสดแล้ว' : 'เปิดจอโชว์ค่าสด: เครื่องนี้จะไม่หยุดดึงข้อมูลเอง'); render(); },
   async sessKick(sid) { if (confirm('ให้เครื่องนี้ออกจากระบบ?')) await sessDo('hub_sess_kick', { p_sid: sid }, 'ออกจากระบบแล้ว'); },
   async sessName(dev) { const d = ((S.sess && S.sess.devices) || []).find((x) => x.dev === dev) || ((S.sess && S.sess.sessions) || []).find((x) => x.dev === dev) || {}; const n = prompt('ชื่อเครื่อง (เช่น แท็บเล็ต QC-1)', d.name || d.dev_name || ''); if (n !== null) await sessDo('hub_dev_save', { p_dev: dev, p_name: n }, 'บันทึกชื่อเครื่องแล้ว'); },
   async devBlock(dev) { if (confirm('block เครื่องนี้? (ออกจากระบบทันที และ login จากเครื่องนี้ไม่ได้)')) await sessDo('hub_dev_save', { p_dev: dev, p_blocked: true }, 'block เครื่องแล้ว'); },
@@ -970,7 +1092,7 @@ const DEV = (() => { let d = LS.get('hub-dev', null); if (!d || !/^[0-9a-f]{32}$
 let pingAt = 0;
 async function hubPing(force) {
   if (!S.session || !S.session.token || document.hidden || (!force && Date.now() - pingAt < 170e3)) return; pingAt = Date.now();
-  try { const r = await rpc('hub_ping', { p_token: S.session.token, p_dev: DEV }); if (r && r.ok === false && r.error === 'AUTH') return expired(); if (r && r.ok && (r.device || '') !== (S.session.device || '')) { S.session.device = r.device || ''; LS.set('hub-session', S.session); if (S.view === 'app') render(); } } catch (e) { /* server without sql/94 or offline: ignore */ }
+  try { const r = await rpc('hub_ping', { p_token: S.session.token, p_dev: DEV }); if (r && r.ok === false && r.error === 'AUTH') return expired(); if (r && r.ok) { let ch = false; if ((r.device || '') !== (S.session.device || '')) { S.session.device = r.device || ''; LS.set('hub-session', S.session); ch = true; } if (r.watch !== undefined && +r.watch !== (S.watch || 0)) { S.watch = +r.watch; ch = true; } if (ch && S.view === 'app' && !S.menu) render(); } } catch (e) { /* server without sql/94 or offline: ignore */ }
 }
 setInterval(() => hubPing(false), 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) hubPing(true); });

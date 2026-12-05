@@ -1,7 +1,99 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>(function bflGov() { /* BFL request governor v1 (6 Dec 2026, owner: "ถ้าลดไปทำเลย"): fewer requests through the Cloudflare tunnel.
+ * 1. Nobody touched the screen for 30 min -> background "read" calls wait (no network) until someone taps or the tab comes back on screen;
+ *    a waiting call is sent ONCE then (same address + body = one call shared by every waiter). Saves / logins are never held.
+ * 2. The same background read call failed 3 times in a row -> paused 10 min (answered "503 paused" without network); a tap reopens it.
+ * 3. Runaway guard: the same background call more than 20 times in a minute (a page bug looping) -> paused 2 min.
+ * "Background" = no tap / key in this page or any BFL page of this browser in the last 5 s. Live screens: localStorage bfl-live = '1' (Hub > ผู้ใช้งานตอนนี้). */
+  var W = window;
+  if (W.__bflGov) return;
+  var IDLE = 30 * 60e3, USER = 5e3, TRIP = 3, OPEN = 10 * 60e3;
+  var WRITE = /(commit|save|put|add|ins|upsert|upd|del|remove|cancel|submit|flush|edit|set|close|open|start|stop|confirm|approve|reject|redeem|login|logout|kick|block|ack|post|log|move|issue|receive|scan|print|create|new|done|fix|reset|mark|send|upload)/i;
+  var G = W.__bflGov = { f0: W.fetch, touch: Date.now(), held: [], trip: {}, rate: {}, stat: { sent: 0, held: 0, merged: 0, blocked: 0, runaway: 0 } };
+  var LS = null; try { LS = W.localStorage; } catch (e) { /* storage blocked */ }
+  function shared() { try { return +(LS && LS.getItem('bfl-touch')) || 0; } catch (e) { return 0; } }
+  function last() { return Math.max(G.touch, shared()); }
+  function live() { try { return !!(LS && LS.getItem('bfl-live') === '1'); } catch (e) { return false; } }
+  function idle() { return !live() && Date.now() - last() > IDLE; }
+  function urlOf(u) { return typeof u === 'string' ? u : (u && u.url) || String(u || ''); }
+  function server(url) { return /\/(rest|functions)\/v1\//.test(url); }
+  function key(url, o) { var m = /\/(rest|functions)\/v1\/([^?#]*)/.exec(url); return (m ? m[2] : url) + '|' + (o && typeof o.body === 'string' ? o.body : ''); }
+  function writeish(url, o) {
+    var b = o && typeof o.body === 'string' ? o.body.slice(0, 400) : '';
+    var meth = String((o && o.method) || 'GET').toUpperCase();
+    if (/\/rest\/v1\/(?!rpc\/)/.test(url) && meth !== 'GET' && meth !== 'HEAD') return true;   // table write
+    var m = /\/(?:rest\/v1\/rpc|functions\/v1)\/([a-z0-9_-]+)/i.exec(url), name = m ? m[1] : '';
+    if (/_stamp$|_poll$|_ping$|^app_ver_min$|_status$/.test(name)) return false;               // known background reads
+    var act = /"(?:fn|action|op|cmd|p_fn|p_action)"\s*:\s*"([^"]+)"/.exec(b);
+    return WRITE.test(act ? act[1] : name);
+  }
+  function release() {
+    var list = G.held; G.held = []; if (!list.length) return;
+    var byKey = {};
+    list.forEach(function (h) { (byKey[h.k] = byKey[h.k] || []).push(h); });
+    Object.keys(byKey).forEach(function (k) {
+      var hs = byKey[k], first = hs[0];
+      G.stat.merged += hs.length - 1;
+      send(first.a, first.k).then(function (r) { hs.forEach(function (h, i) { h.ok(i ? r.clone() : r); }); }, function (e) { hs.forEach(function (h) { h.no(e); }); });
+    });
+  }
+  function send(a, k) {
+    G.stat.sent++;
+    return G.f0.apply(W, a).then(function (r) {
+      if (r.status >= 400 && r.status !== 401) bad(k); else delete G.trip[k];
+      return r;
+    }, function (e) { bad(k); throw e; });
+  }
+  function bad(k) { var t = G.trip[k] = G.trip[k] || { n: 0, until: 0 }; t.n++; if (t.n >= TRIP) { t.until = Date.now() + OPEN; try { console.warn('[bfl-gov] paused 10 min after ' + t.n + ' errors:', k.split('|')[0]); } catch (e) { /* none */ } } }
+  W.fetch = function (u, o) {
+    var url = urlOf(u), a = arguments;
+    if (!server(url) || Date.now() - last() < USER || writeish(url, o)) return G.f0.apply(W, a);   // not ours / a person is here / a save: as before
+    var k = key(url, o), t = G.trip[k];
+    if (t && t.until > Date.now()) {
+      G.stat.blocked++;
+      return Promise.resolve(new Response(JSON.stringify({ message: 'paused after repeated errors - tap to retry', code: 'BFL_PAUSED' }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
+    }
+    if (idle() || (W.top !== W && (function () { try { return W.top.__bflGov && W.top.__bflGov.isIdle(); } catch (e) { return false; } })())) {
+      G.stat.held++; show();
+      return new Promise(function (ok, no) { G.held.push({ a: a, k: k, ok: ok, no: no }); });
+    }
+    var n = Date.now(), q = G.rate[k];
+    if (!q || n - q.t > 60e3) q = G.rate[k] = { t: n, n: 0 };
+    if (++q.n > 20) {
+      G.trip[k] = { n: TRIP, until: n + 2 * 60e3 }; G.stat.runaway++; q.n = 0; q.t = n;
+      try { console.warn('[bfl-gov] same call 20+ times in a minute - paused 2 min:', k.split('|')[0]); } catch (e) { /* none */ }
+      return Promise.resolve(new Response(JSON.stringify({ message: 'paused: too many repeats', code: 'BFL_RUNAWAY' }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return send(a, k);
+  };
+  G.isIdle = idle;
+  var lastWrite = 0;
+  function wake() {
+    var was = idle();
+    G.touch = Date.now();
+    if (G.touch - lastWrite > 15e3) { lastWrite = G.touch; try { LS && LS.setItem('bfl-touch', String(G.touch)); } catch (e) { /* none */ } }
+    G.trip = {};
+    hide();
+    if (was || G.held.length) release();
+  }
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (e) { W.addEventListener(e, wake, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && G.held.length && !idle()) release(); });
+  W.addEventListener('storage', function (e) { if (e.key === 'bfl-touch' && !idle()) { G.trip = {}; hide(); release(); } });   // a tap in another BFL page/frame
+  setInterval(function () { if (!idle() && G.held.length) release(); }, 15e3);
+  // banner: top window only (frames inside the Hub stay quiet)
+  var bar = null;
+  function show() {
+    if (W.top !== W || bar || !document.body) return;
+    bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483647;background:#0F2744;color:#fff;padding:10px 16px;border-radius:14px;font:600 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw;text-align:center;cursor:pointer';
+    bar.textContent = '⏸ หยุดดึงข้อมูลชั่วคราว (ไม่มีคนใช้ 30 นาที) · แตะที่ไหนก็ได้เพื่อใช้งานต่อ';
+    document.body.appendChild(bar);
+  }
+  function hide() { if (bar) { try { bar.remove(); } catch (e) { /* none */ } bar = null; } }
+})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F3A5F">
 <title>BFL NCP System</title>
