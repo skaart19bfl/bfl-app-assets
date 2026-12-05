@@ -106,7 +106,7 @@
   button.primary:disabled { opacity:.45; cursor:default; }
   button.ghost { background:transparent; }
   button.danger { color:var(--bad); }
-  button.link { min-height:0; padding:0 4px; border:0; background:none; color:var(--mute, #6b7280); }
+  button.link { min-height:0; padding:0 4px; border:0; background:none; color:var(--muted); }
   input, select { width:100%; min-height:46px; border:2px solid var(--line2); border-radius:12px; padding:8px 12px; background:var(--card); }
   label { display:flex; flex-direction:column; gap:4px; font-size:14px; color:var(--muted); }
   .wrap { max-width:460px; margin:0 auto; padding:24px 16px 40px; }
@@ -199,7 +199,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const S = { view: 'loading', theme: LS.get('hub-theme', 'light'), shared: LS.get('hub-shared', false), session: LS.get('hub-session', null),
   names: [], pick: null, pin: '', pin1: '', oldPin: '', err: '', apps: [], open: {}, menu: false, sort: false, tab: 'home', admin: null, edit: null, busy: false,
   md: { list: null, tab: '', data: null, edit: null }, sum: sumFresh() };
-const PAGES = ['home', 'admin', 'md', 'req', 'sess'];   // Hub pages (not apps)
+const PAGES = ['home', 'admin', 'md', 'req', 'sess', 'deploy'];   // Hub pages (not apps)
 document.documentElement.dataset.theme = S.theme;
 
 async function rpc(fn, args) {
@@ -261,6 +261,7 @@ const TABI = {   // tab icons (inline SVG, 24x24 stroke) — picked by app key/n
   admin: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><path d="M17 5a3 3 0 0 1 0 6M19 14c1.5.7 2.3 2.4 2.5 5"/>',
   md: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
   req: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  deploy: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
   sess: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/><circle cx="12" cy="9" r="2.5"/><path d="M8.5 14c.6-1.4 2-2 3.5-2s2.9.6 3.5 2"/>',
   dot: '<circle cx="12" cy="12" r="3"/>' };
 function tabIcon(t) {
@@ -276,7 +277,7 @@ function tabIcon(t) {
   else if (/prod|ผลิต/.test(k + n)) g = 'prod';
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + TABI[g] + '</svg>';
 }
-const TABD = { home: 'สรุปรายวัน · ทางลัดไปแอปต่างๆ', admin: 'จัดการผู้ใช้และสิทธิ์', md: 'แก้ไขข้อมูลหลัก', req: 'จำนวน request เข้าเซิร์ฟเวอร์ (tunnel / LAN)', sess: 'ใครใช้อยู่ เครื่องไหน · ออกจากระบบ / block' };
+const TABD = { home: 'สรุปรายวัน · ทางลัดไปแอปต่างๆ', admin: 'จัดการผู้ใช้และสิทธิ์', md: 'แก้ไขข้อมูลหลัก', req: 'จำนวน request เข้าเซิร์ฟเวอร์ (tunnel / LAN)', sess: 'ใครใช้อยู่ เครื่องไหน · ออกจากระบบ / block', deploy: 'อัปเดตจาก GitHub · ยืนยัน SQL ก่อนรัน' };
 const CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function tabOrder(tabs) {   // saved order (per device) · tabs not in the list keep default order at the end
   const o = LS.get('hub-tab-order', []), ix = (k) => { const i = o.indexOf(k); return i < 0 ? 999 : i; };
@@ -299,7 +300,7 @@ function tabsBar(tabs) {
   return h + '</div>';
 }
 V.app = () => {
-  const me = S.session.me, tabs = [{ key: 'home', name: 'หน้าแรก' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin', name: 'ผู้ใช้' }, { key: 'md', name: 'ข้อมูลหลัก' }, { key: 'sess', name: 'ผู้ใช้งานตอนนี้' }, { key: 'req', name: 'Request' }] : []);
+  const me = S.session.me, tabs = [{ key: 'home', name: 'หน้าแรก' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin', name: 'ผู้ใช้' }, { key: 'md', name: 'ข้อมูลหลัก' }, { key: 'sess', name: 'ผู้ใช้งานตอนนี้' }, { key: 'req', name: 'Request' }, { key: 'deploy', name: 'Deploy' }] : []);
   return '<div id="shell"><div class="top"><img class="logo" src="logo-128.png" alt="BFL Production">'
     + '<div class="who"><b>' + esc(me.name) + '</b><small>' + esc(me.dept || '') + (S.session.device ? ' · ' + esc(S.session.device) : '') + (S.session.shared ? ' · เครื่องประจำจุด ถึง ' + new Date(S.session.exp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '') + '</small></div>'
     + (!PAGES.includes(S.tab) ? '<button data-act="reload" title="โหลดแอปนี้ใหม่">↻<span class="hide-sm"> โหลดใหม่</span></button><button data-act="popout" title="เปิดแอปนี้ในแท็บใหม่">↗<span class="hide-sm"> แท็บใหม่</span></button>' : '')
@@ -359,6 +360,42 @@ async function sessDo(fn, args, msg) {
   try { const r = await rpc(fn, Object.assign({ p_token: tok() }, args)); if (!r.ok) { if (r.error === 'AUTH') return expired(); return toast(r.error, true); } toast(msg + (r.signed_out || r.removed ? ' (ออก ' + (r.signed_out || r.removed) + ' session)' : '')); }
   catch (e) { toast(e.message, true); }
   await loadSess();
+}
+/* ---------- Deploy (Hub Admin, 5 Dec 2026): push-to-deploy status · SQL waits for ยืนยัน ---------- */
+async function loadDeploy() {
+  try { const r = await rpc('hub_deploy_list', { p_token: tok() }); if (!r.ok) { if (r.error === 'AUTH') return expired(); return toast(r.error, true); } S.dep = r; }
+  catch (e) { if (e.message === 'AUTH') return expired(); S.dep = { err: e.message }; }
+  if (S.tab === 'deploy') render();
+}
+function deployHtml() {
+  const R = S.dep;
+  if (!R) return '<div class="page"><div class="wrap muted">กำลังโหลด…</div></div>';
+  if (R.err) return '<div class="page"><div class="wrap" style="max-width:860px"><h2>Deploy</h2><div class="card muted">' + esc(R.err) + '<br>(เซิร์ฟเวอร์ต้องตั้งค่าเมนู D ก่อน)</div><button data-act="depReload" style="margin-top:10px">↻ โหลดใหม่</button></div></div>';
+  const dt = (t) => t ? new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '-';
+  const st = R.state || {}, chk = st.at ? agoTh(st.at) : 'ยังไม่เคย';
+  const late = !st.at || (Date.now() - new Date(st.at).getTime()) > 10 * 60000;
+  const ok = (v) => v === 'ok' ? '<span class="tag" style="background:#dcfce7;color:#166534">OK</span>' : v === 'fail' ? '<span class="tag" style="background:#fee2e2;color:#991b1b">FAIL</span>' : '<span class="tag">' + esc(v || '-') + '</span>';
+  const rp = {}; (R.repos || []).forEach((x) => (rp[x.repo] = x));
+  const repoRow = (k, label) => { const x = rp[k], s2 = st[k] || {}; return '<tr><td><b>' + label + '</b><br><small class="muted">' + esc(s2.branch || '') + '</small></td><td>' + (x ? ok(x.result) + ' <code>' + esc(x.commit || '') + '</code><br><small class="muted">' + esc(dt(x.at)) + ' · ' + esc(x.detail || '') + '</small>' : '<span class="muted">ยังไม่มี</span>') + (s2.err ? '<br><small style="color:var(--bad)">' + esc(s2.err) + '</small>' : '') + '</td></tr>'; };
+  const stTxt = { pending: 'รอยืนยัน', approved: 'ยืนยันแล้ว รอรัน', failed: 'รันไม่ผ่าน' };
+  const P = R.pending || [];
+  const pend = P.map((x) => '<div class="card" style="margin-top:10px;border-left:4px solid ' + (x.status === 'failed' ? 'var(--bad)' : x.status === 'approved' ? 'var(--blue)' : 'var(--amber)') + '">'
+    + '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div><b>' + esc(x.file.replace(/^sql\/deploy\//, '')) + '</b> <span class="tag">' + esc(stTxt[x.status] || x.status) + '</span>' + (x.changed ? ' <span class="tag" style="background:#fef3c7;color:#92400e">แก้ไขหลังเคยรันแล้ว</span>' : '')
+    + '<br><small class="muted">commit ' + esc(x.commit || '-') + ' · เข้าคิว ' + esc(dt(x.created_at)) + (x.approved_by ? ' · ยืนยันโดย ' + esc(x.approved_by) + ' ' + esc(dt(x.approved_at)) : '') + '</small></div>'
+    + '<div style="white-space:nowrap">' + (x.status === 'approved' ? '' : '<button class="primary" style="min-height:40px" data-act="depOk" data-arg="' + x.id + '">' + (x.status === 'failed' ? 'ลองใหม่' : 'ยืนยัน') + '</button> ') + '<button data-act="depNo" data-arg="' + x.id + '">ไม่ใช้</button></div></div>'
+    + (x.error ? '<div style="color:var(--bad);margin-top:6px;font-size:13px"><b>ข้อผิดพลาด:</b> ' + esc(x.error) + (x.backup_file ? '<br>backup ก่อนรัน: <code>' + esc(x.backup_file) + '</code> (ฐานข้อมูลไม่เปลี่ยน)' : '') + '</div>' : '')
+    + '<pre style="margin-top:8px;max-height:260px;overflow:auto;background:var(--bg);padding:10px;border-radius:10px;font-size:12px;white-space:pre-wrap;word-break:break-word">' + esc(x.content) + (x.size > 20000 ? '\n… (ยาว ' + x.size + ' ตัวอักษร แสดง 20,000 ตัวแรก)' : '') + '</pre></div>').join('');
+  const app = (R.applied || []).map((x) => '<tr><td>' + esc(x.file.replace(/^sql\/deploy\//, '')) + '</td><td><small>' + esc(dt(x.applied_at)) + '</small></td><td><small>' + esc(x.approved_by || '') + '</small></td><td><small class="muted">' + esc(x.backup_file || '') + '</small></td></tr>').join('');
+  const lg = (R.log || []).map((x) => '<tr><td><small>' + esc(dt(x.at)) + '</small></td><td><small>' + esc(x.kind) + '</small></td><td>' + ok(x.result) + '</td><td><small>' + esc(x.commit || '') + ' ' + esc(x.detail || '') + '</small></td></tr>').join('');
+  return '<div class="page"><div class="wrap" style="max-width:980px">'
+    + '<div class="row" style="justify-content:space-between"><h2>Deploy</h2><button data-act="depReload">↻ โหลดใหม่</button></div>'
+    + '<span class="muted small">เซิร์ฟเวอร์ตรวจ GitHub ทุก 2 นาที · ตรวจล่าสุด <b style="color:' + (late ? 'var(--bad)' : 'inherit') + '">' + esc(chk) + '</b>' + (st.paused ? ' · <b style="color:var(--amber)">หยุดชั่วคราว (เมนู D)</b>' : '') + (st.version ? ' · v' + esc(st.version) : '') + '</span>'
+    + ((st.note || []).length ? '<div class="card" style="margin-top:8px;font-size:13px">' + st.note.map(esc).join('<br>') + '</div>' : '')
+    + '<div class="card sum" style="margin-top:10px"><table><tbody>' + repoRow('ui', 'หน้าแอป (UI)') + repoRow('kit', 'สคริปต์เซิร์ฟเวอร์ (kit)') + '</tbody></table></div>'
+    + '<h3>SQL รอยืนยัน</h3>' + (P.length ? '<p class="muted small">อ่านคำสั่งก่อนกด · กด <b>ยืนยัน</b> แล้วเซิร์ฟเวอร์จะ backup ฐานข้อมูลก่อน แล้วรันภายใน 2–10 นาที (ไม่รันช่วง backup: 07:59–08:06, 19:59–20:06 และนาทีที่ 29–36 ทุกชั่วโมง) · ถ้าผิดพลาด ฐานข้อมูลจะไม่เปลี่ยน</p>' + pend : '<div class="card muted small">ไม่มี</div>')
+    + (app ? '<h3>SQL ที่รันแล้ว (10 ล่าสุด)</h3><div class="card sum" style="overflow:auto"><table><thead><tr><th>ไฟล์</th><th>เวลา</th><th>ยืนยันโดย</th><th>backup ก่อนรัน</th></tr></thead><tbody>' + app + '</tbody></table></div>' : '')
+    + '<h3>บันทึก 30 รายการล่าสุด</h3><div class="card sum" style="overflow:auto"><table><tbody>' + (lg || '<tr><td class="muted">ยังไม่มี</td></tr>') + '</tbody></table></div>'
+    + '</div></div>';
 }
 /* ---------- Request (Hub Admin, 5 Dec 2026): requests that reach the factory server, counted every 10 min from the Caddy log ----------
    tunnel = through the Cloudflare Worker bfl-srv (free plan 100,000 / day, day starts 07:00 Thai time) · LAN = factory WiFi (no limit) */
@@ -536,6 +573,7 @@ function render() {
   else if (S.tab === 'md') st.insertAdjacentHTML('beforeend', mdHtml());
   else if (S.tab === 'req') st.insertAdjacentHTML('beforeend', reqHtml());
   else if (S.tab === 'sess') st.insertAdjacentHTML('beforeend', sessHtml());
+  else if (S.tab === 'deploy') st.insertAdjacentHTML('beforeend', deployHtml());
 }
 async function openApp(key, force) {
   const a = S.apps.find((x) => x.key === key); if (!a) return;
@@ -653,6 +691,9 @@ function loadSum(force) { if (!sumOk()) return; const m = S.sum.month || ''; SUM
 
 /* ---------- actions ---------- */
 const ACT = {
+  async depReload() { await loadDeploy(); },
+  async depOk(id) { const x = ((S.dep && S.dep.pending) || []).find((p) => String(p.id) === String(id)); if (!x || !confirm('ยืนยันให้รัน SQL นี้บนเซิร์ฟเวอร์จริง?\n\n' + x.file + '\n\nเซิร์ฟเวอร์จะ backup ก่อนรัน')) return; try { const r = await rpc('hub_deploy_approve', { p_token: tok(), p_id: Number(id) }); if (!r.ok) return toast(r.error, true); toast('ยืนยันแล้ว — รอเซิร์ฟเวอร์รัน (ไม่เกิน ~10 นาที)'); } catch (e) { toast(e.message, true); } await loadDeploy(); },
+  async depNo(id) { if (!confirm('ไม่ใช้ SQL นี้? (จะไม่ถูกรัน)')) return; try { const r = await rpc('hub_deploy_reject', { p_token: tok(), p_id: Number(id) }); if (!r.ok) return toast(r.error, true); toast('ยกเลิกแล้ว'); } catch (e) { toast(e.message, true); } await loadDeploy(); },
   async sessReload() { await loadSess(); },
   async sessKick(sid) { if (confirm('ให้เครื่องนี้ออกจากระบบ?')) await sessDo('hub_sess_kick', { p_sid: sid }, 'ออกจากระบบแล้ว'); },
   async sessName(dev) { const d = ((S.sess && S.sess.devices) || []).find((x) => x.dev === dev) || ((S.sess && S.sess.sessions) || []).find((x) => x.dev === dev) || {}; const n = prompt('ชื่อเครื่อง (เช่น แท็บเล็ต QC-1)', d.name || d.dev_name || ''); if (n !== null) await sessDo('hub_dev_save', { p_dev: dev, p_name: n }, 'บันทึกชื่อเครื่องแล้ว'); },
@@ -713,7 +754,7 @@ const ACT = {
   async logout() { const t = tok(); clearSession(); if (t) rpc('hub_logout', { p_token: t }).catch(() => {}); start(); },
   menu() { S.menu = !S.menu; if (!S.menu) S.sort = false; render(); },
   sort() { S.sort = !S.sort; render(); },
-  mv(a) { const [k, d] = String(a).split(','), me = S.session.me, all = [{ key: 'home' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin' }, { key: 'md' }, { key: 'sess' }, { key: 'req' }] : []);
+  mv(a) { const [k, d] = String(a).split(','), me = S.session.me, all = [{ key: 'home' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin' }, { key: 'md' }, { key: 'sess' }, { key: 'req' }, { key: 'deploy' }] : []);
     const L = tabOrder(all).map((t) => t.key), i = L.indexOf(k), j = i + (+d); if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; LS.set('hub-tab-order', L); render(); },
   async tab(k) {
     S.menu = false; S.sort = false; S.tab = k; S.edit = null; render();
@@ -721,6 +762,7 @@ const ACT = {
     if (k === 'md') { await mdLoadList(); return; }
     if (k === 'req') { await loadReq(); return; }
     if (k === 'sess') { await loadSess(); return; }
+    if (k === 'deploy') { await loadDeploy(); return; }
     if (k !== 'home') await openApp(k).catch((e) => toast(e.message, true));
   },
   // some apps (e.g. ones that need a Google sign-in) may not open inside a frame on every phone → open in a new tab, signed in the same way
