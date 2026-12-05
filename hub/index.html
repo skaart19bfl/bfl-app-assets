@@ -199,7 +199,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const S = { view: 'loading', theme: LS.get('hub-theme', 'light'), shared: LS.get('hub-shared', false), session: LS.get('hub-session', null),
   names: [], pick: null, pin: '', pin1: '', oldPin: '', err: '', apps: [], open: {}, menu: false, sort: false, tab: 'home', admin: null, edit: null, busy: false,
   md: { list: null, tab: '', data: null, edit: null }, sum: sumFresh() };
-const PAGES = ['home', 'admin', 'md', 'req', 'sess', 'deploy'];   // Hub pages (not apps)
+const PAGES = ['home', 'admin', 'md', 'req', 'sess', 'deploy', 'srv'];   // Hub pages (not apps)
 document.documentElement.dataset.theme = S.theme;
 
 async function rpc(fn, args) {
@@ -262,6 +262,7 @@ const TABI = {   // tab icons (inline SVG, 24x24 stroke) — picked by app key/n
   md: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
   req: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   deploy: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
+  srv: '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/>',
   sess: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/><circle cx="12" cy="9" r="2.5"/><path d="M8.5 14c.6-1.4 2-2 3.5-2s2.9.6 3.5 2"/>',
   dot: '<circle cx="12" cy="12" r="3"/>' };
 function tabIcon(t) {
@@ -277,7 +278,7 @@ function tabIcon(t) {
   else if (/prod|ผลิต/.test(k + n)) g = 'prod';
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + TABI[g] + '</svg>';
 }
-const TABD = { home: 'สรุปรายวัน · ทางลัดไปแอปต่างๆ', admin: 'จัดการผู้ใช้และสิทธิ์', md: 'แก้ไขข้อมูลหลัก', req: 'จำนวน request เข้าเซิร์ฟเวอร์ (tunnel / LAN)', sess: 'ใครใช้อยู่ เครื่องไหน · ออกจากระบบ / block', deploy: 'อัปเดตจาก GitHub · ยืนยัน SQL ก่อนรัน' };
+const TABD = { home: 'สรุปรายวัน · ทางลัดไปแอปต่างๆ', admin: 'จัดการผู้ใช้และสิทธิ์', md: 'แก้ไขข้อมูลหลัก', req: 'จำนวน request เข้าเซิร์ฟเวอร์ (tunnel / LAN)', sess: 'ใครใช้อยู่ เครื่องไหน · ออกจากระบบ / block', deploy: 'อัปเดตจาก GitHub · ยืนยัน SQL ก่อนรัน', srv: 'สถานะเซิร์ฟเวอร์ · backup · error จากแอป' };
 const CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function tabOrder(tabs) {   // saved order (per device) · tabs not in the list keep default order at the end
   const o = LS.get('hub-tab-order', []), ix = (k) => { const i = o.indexOf(k); return i < 0 ? 999 : i; };
@@ -300,7 +301,7 @@ function tabsBar(tabs) {
   return h + '</div>';
 }
 V.app = () => {
-  const me = S.session.me, tabs = [{ key: 'home', name: 'หน้าแรก' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin', name: 'ผู้ใช้' }, { key: 'md', name: 'ข้อมูลหลัก' }, { key: 'sess', name: 'ผู้ใช้งานตอนนี้' }, { key: 'req', name: 'Request' }, { key: 'deploy', name: 'Deploy' }] : []);
+  const me = S.session.me, tabs = [{ key: 'home', name: 'หน้าแรก' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin', name: 'ผู้ใช้' }, { key: 'md', name: 'ข้อมูลหลัก' }, { key: 'sess', name: 'ผู้ใช้งานตอนนี้' }, { key: 'srv', name: 'Server' }, { key: 'req', name: 'Request' }, { key: 'deploy', name: 'Deploy' }] : []);
   return '<div id="shell"><div class="top"><img class="logo" src="logo-128.png" alt="BFL Production">'
     + '<div class="who"><b>' + esc(me.name) + '</b><small>' + esc(me.dept || '') + (S.session.device ? ' · ' + esc(S.session.device) : '') + (S.session.shared ? ' · เครื่องประจำจุด ถึง ' + new Date(S.session.exp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '') + '</small></div>'
     + (!PAGES.includes(S.tab) ? '<button data-act="reload" title="โหลดแอปนี้ใหม่">↻<span class="hide-sm"> โหลดใหม่</span></button><button data-act="popout" title="เปิดแอปนี้ในแท็บใหม่">↗<span class="hide-sm"> แท็บใหม่</span></button>' : '')
@@ -433,6 +434,90 @@ function reqHtml() {
     + '<h3>ย้อนหลัง 14 วัน</h3><div class="card sum" style="overflow:auto"><table><thead><tr><th>วัน (เริ่ม 07:00)</th><th class="n">tunnel</th><th class="n">% โควตา</th><th class="n">LAN</th></tr></thead><tbody>' + (days || '<tr><td colspan="4" class="muted">ยังไม่มีข้อมูล</td></tr>') + '</tbody></table></div>'
     + '<h3>ใช้ request มากที่สุดวันนี้ (20 อันดับ)</h3><div class="card sum" style="overflow:auto"><table><thead><tr><th>ส่วนที่เรียก</th><th class="n">tunnel</th><th class="n">LAN</th></tr></thead><tbody>' + (paths || '<tr><td colspan="3" class="muted">ยังไม่มีข้อมูล</td></tr>') + '</tbody></table></div>'
     + '<p class="muted small" style="margin-top:12px">rpc/… = ฟังก์ชันที่แอปเรียก · page/… = ไฟล์หน้าแอป (โหลดครั้งแรก / หลังอัปเดต) · fn/… = Edge Function · ถ้าอันดับ 1 เป็นการเรียกซ้ำบ่อย ๆ (polling) ลดได้ด้วยการตั้งรอบให้ห่างขึ้น</p>'
+    + '</div></div>';
+}
+/* ---------- Server (Hub Admin, 5 Dec 2026): server health without going to the server PC ----------
+   hub_srv_health(token): snapshot written every 10 min by task BFL-ReqCount (parts, heartbeats, backups, disks, alerts)
+   + HTTP errors per call / app counted from the Caddy log (table srv_req_err, SQL sql/deploy/2026-12-05_srv-health.sql) */
+async function loadSrv() {
+  try { const r = await rpc('hub_srv_health', { p_token: tok() }); if (!r.ok) { if (r.error === 'AUTH') return expired(); return toast(r.error, true); } S.srv = r; }
+  catch (e) { if (e.message === 'AUTH') return expired(); S.srv = { err: e.message }; }
+  if (S.tab === 'srv') render();
+}
+function srvHtml() {
+  const R = S.srv, nf = (v) => Number(v || 0).toLocaleString('en-US');
+  if (!R) return '<div class="page"><div class="wrap muted">กำลังโหลด…</div></div>';
+  if (R.err) {
+    const missing = /hub_srv_health|function|schema cache/i.test(R.err);
+    return '<div class="page"><div class="wrap" style="max-width:860px"><h2>สถานะเซิร์ฟเวอร์</h2><div class="card">'
+      + (missing ? '<b>ยังไม่ได้ติดตั้ง SQL ของหน้านี้</b><br><span class="muted small">ไปที่เมนู <b>Deploy</b> → กด <b>ยืนยัน</b> ไฟล์ <code>2026-12-05_srv-health.sql</code> แล้วรอ 10–20 นาที</span>' : '<span class="muted">' + esc(R.err) + '</span>')
+      + '</div><button data-act="srvReload" style="margin-top:10px">↻ โหลดใหม่</button></div></div>';
+  }
+  const H = R.health || {}, mins = (m) => m == null ? null : Number(m);
+  const ago = (m) => m == null ? 'ไม่มีข้อมูล' : m < 1 ? 'เมื่อสักครู่' : m < 60 ? Math.round(m) + ' นาทีที่แล้ว' : m < 2880 ? (m / 60).toFixed(m < 600 ? 1 : 0) + ' ชม.ที่แล้ว' : Math.round(m / 1440) + ' วันที่แล้ว';
+  const snapMin = R.health_at ? (Date.now() - new Date(R.health_at).getTime()) / 60000 : null;
+  const prod = H.mode === 'production';
+  // ---- issues (worst first) ----
+  const bad = [], warn = [];
+  if (!R.health) bad.push('ยังไม่มีข้อมูลจากเซิร์ฟเวอร์ (งาน BFL-ReqCount ยังไม่ได้ส่ง)');
+  else if (snapMin > 25) bad.push('ข้อมูลเก่า ' + ago(snapMin) + ' — งาน BFL-ReqCount ไม่ทำงาน หรือเครื่องปิด/เน็ตหลุด');
+  const parts = [].concat(H.parts || []);
+  parts.filter((p) => !p.up).forEach((p) => (p.name === 'google-drive' ? warn : bad).push((p.name === 'google-drive' ? 'Google Drive for desktop' : p.name) + ' ไม่ทำงาน'));
+  const beat = H.beat || {};
+  if (mins(beat.supervisor_min) > 3) bad.push('ตัวคุมระบบ (supervisor) ไม่ตอบ ' + ago(beat.supervisor_min));
+  if (mins(beat.cron_min) > 12) bad.push('cron loop ไม่ทำงาน ' + ago(beat.cron_min) + ' (ข้อมูลส่งต่อ Rawmat / คำนวณใหม่ค้าง)');
+  const bk = H.backup || {}, cl = H.cloud || {}, of = H.offsite || null, rt = H.restore || {};
+  if (mins(bk.min) == null || bk.min > 13 * 60) bad.push('backup ในเครื่องเก่ากว่า 13 ชม.');
+  if (prod && (mins(cl.min) == null || cl.min > 75)) warn.push('backup ขึ้น Supabase ล่าสุด ' + ago(cl.min) + ' (ควรทุกชั่วโมง)');
+  if (!of || of.min > 13 * 60) warn.push('สำเนาเข้ารหัสสำหรับ Google Drive เก่ากว่า 13 ชม.');
+  if (rt.last && !/^PASS/.test(rt.last)) warn.push('ทดสอบกู้คืนไม่ผ่าน: ' + rt.last);
+  [].concat(H.disks || []).forEach((d) => { if (d.free_gb < (d.drive === 'C' ? 15 : 50)) warn.push('ดิสก์ ' + d.drive + ': เหลือ ' + d.free_gb + ' GB'); });
+  if (R.errors_active > 0) warn.push('มี error จากแอปที่ยังเกิดอยู่ ' + R.errors_active + ' รายการ (ดูตารางด้านล่าง)');
+  if (H.maint) warn.push('กำลังซ่อมบำรุงฐานข้อมูล (maintenance)');
+  const lvl = bad.length ? 'bad' : warn.length ? 'warn' : 'ok';
+  const LV = { ok: ['#dcfce7', '#166534', 'ปกติ'], warn: ['#fef3c7', '#92400e', 'ต้องดู'], bad: ['#fee2e2', '#991b1b', 'มีปัญหา'] }[lvl];
+  const dot = (up) => '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (up ? '#16a34a' : '#dc2626') + ';margin-right:6px"></span>';
+  const PN = { postgresql: 'ฐานข้อมูล', postgrest: 'API', caddy: 'เว็บ', cron: 'cron loop', 'ncp-srv': 'NCP', 'prod-calc': 'คำนวณผลิต', 'pd-img': 'รูปสูตร', cloudflared: 'tunnel', 'google-drive': 'Google Drive' };
+  const partsH = parts.map((p) => '<span class="tag" style="font-size:13px;padding:4px 10px;margin:3px">' + dot(p.up) + esc(PN[p.name] || p.name) + ' <small class="muted">' + esc(p.name) + '</small></span>').join('');
+  const row = (label, last, m, maxMin) => { const late = m == null || (maxMin && m > maxMin); return '<tr><td><b>' + label + '</b></td><td><small' + (late ? ' style="color:var(--bad)"' : '') + '>' + esc(ago(m)) + '</small></td><td><small class="muted" style="word-break:break-all">' + esc(last || '-') + '</small></td></tr>'; };
+  const dx = H.deploy || {}, ex = H.excel || {};
+  const bkH = row('Backup ในเครื่อง (08:01 / 20:01)', bk.last, mins(bk.min), 13 * 60)
+    + row('ขึ้น Supabase (ทุกชั่วโมง :31)', cl.last, mins(cl.min), prod ? 75 : 0)
+    + row('สำเนาสำหรับ Google Drive', of && of.last, of && mins(of.min), 13 * 60)
+    + row('ทดสอบกู้คืน (อาทิตย์ 03:30)', rt.last, mins(rt.min), 8 * 1440)
+    + (dx.last ? row('Deploy จาก GitHub', dx.last, mins(dx.min), 10) : '')
+    + (ex.last ? row('Excel รายวัน (08:10)', ex.last, mins(ex.min), 26 * 60) : '');
+  // ---- errors ----
+  const E = [].concat(R.errors || []), eReal = E.filter((x) => !x.expected), eExp = E.filter((x) => x.expected);
+  const th = (t) => t ? new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '-';
+  const eRow = (x) => { const live = x.last_at && (Date.now() - new Date(x.last_at).getTime()) < 15 * 60000;
+    return '<tr><td style="word-break:break-all">' + esc(x.path) + (live ? ' <span class="tag" style="background:#fee2e2;color:#991b1b">ยังเกิดอยู่</span>' : '') + '</td><td>' + esc(x.app || '-') + '</td><td class="n"><b style="color:' + (x.status >= 500 ? 'var(--bad)' : 'var(--amber)') + '">' + x.status + '</b></td><td class="n">' + nf(x.n) + '</td><td><small>' + esc(th(x.last_at)) + '</small></td></tr>'; };
+  const eHead = '<thead><tr><th>ส่วนที่เรียก</th><th>แอป</th><th class="n">HTTP</th><th class="n">ครั้ง</th><th>ล่าสุด</th></tr></thead>';
+  // ---- machine ----
+  const disks = [].concat(H.disks || []).map((d) => { const used = d.total_gb ? 100 * (d.total_gb - d.free_gb) / d.total_gb : 0;
+    return '<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><span>ดิสก์ ' + esc(d.drive) + ':</span><small class="muted">เหลือ ' + d.free_gb + ' / ' + d.total_gb + ' GB</small></div><div style="height:8px;border-radius:99px;background:var(--line);overflow:hidden"><div style="height:100%;width:' + used.toFixed(0) + '%;background:' + (used > 90 ? '#dc2626' : used > 80 ? 'var(--amber)' : 'var(--blue)') + '"></div></div></div>'; }).join('');
+  const m = H.mem, db = R.db || {}, rq = R.req || {};
+  const al = [].concat(H.alerts || []).slice().reverse().map((l) => '<div style="padding:3px 0;border-bottom:1px solid var(--line);font-size:12px;font-family:\'IBM Plex Mono\',monospace;word-break:break-word;color:' + (/ ERROR /.test(l) ? 'var(--bad)' : / WARN /.test(l) ? 'var(--amber)' : / OK /.test(l) ? '#16a34a' : 'inherit') + '">' + esc(l) + '</div>').join('');
+  return '<div class="page"><div class="wrap" style="max-width:900px">'
+    + '<div class="row" style="justify-content:space-between"><h2>สถานะเซิร์ฟเวอร์</h2><button data-act="srvReload">↻ โหลดใหม่</button></div>'
+    + '<span class="muted small">เซิร์ฟเวอร์ส่งข้อมูลทุก 10 นาที · ล่าสุด <b style="color:' + (snapMin == null || snapMin > 25 ? 'var(--bad)' : 'inherit') + '">' + esc(ago(snapMin)) + '</b>' + (H.pc ? ' · ' + esc(H.pc) : '') + (H.mode ? ' · โหมด ' + esc(H.mode) : '') + '</span>'
+    + '<div class="card" style="margin-top:10px;border-left:6px solid ' + LV[1] + '"><div class="row" style="gap:10px;align-items:center"><span class="tag" style="font-size:16px;padding:4px 14px;background:' + LV[0] + ';color:' + LV[1] + '">' + LV[2] + '</span>'
+    + '<span class="small muted">' + (lvl === 'ok' ? 'ทุกส่วนทำงาน backup ตามรอบ ไม่มี error จากแอปที่ยังเกิดอยู่' : 'รายการที่ต้องดู:') + '</span></div>'
+    + (bad.concat(warn).length ? '<ul style="margin:8px 0 0 18px;padding:0">' + bad.map((t) => '<li style="color:var(--bad)">' + esc(t) + '</li>').join('') + warn.map((t) => '<li style="color:var(--amber)">' + esc(t) + '</li>').join('') + '</ul>' : '') + '</div>'
+    + '<h3>ส่วนต่างๆ ของระบบ</h3><div class="card">' + (partsH || '<span class="muted">ไม่มีข้อมูล</span>')
+    + '<div class="muted small" style="margin-top:6px">supervisor ตอบล่าสุด ' + esc(ago(mins(beat.supervisor_min))) + ' · cron loop ' + esc(ago(mins(beat.cron_min))) + (H.boot ? ' · เปิดเครื่องล่าสุด ' + esc(H.boot) : '') + '</div></div>'
+    + '<h3>Backup และงานตามเวลา</h3><div class="card sum" style="overflow:auto;margin-top:0"><table><tbody>' + bkH + '</tbody></table></div>'
+    + '<h3>Error จากแอป (วันนี้ + เมื่อวาน, วันเริ่ม 07:00)</h3>'
+    + (eReal.length ? '<div class="card sum" style="overflow:auto;margin-top:0"><table>' + eHead + '<tbody>' + eReal.map(eRow).join('') + '</tbody></table></div>' : '<div class="card muted small">ไม่มี error ที่ต้องดู</div>')
+    + (eExp.length ? '<details style="margin-top:6px"><summary class="muted small">error ที่เกิดตามที่ออกแบบไว้ ' + eExp.length + ' รายการ (Apps Script ที่ปิดแล้ว, ไอคอน) — ไม่ใช่ปัญหา</summary><div class="card sum" style="overflow:auto;margin-top:6px"><table>' + eHead + '<tbody>' + eExp.map(eRow).join('') + '</tbody></table></div></details>' : '')
+    + '<p class="muted small" style="margin:6px 0 0">400 = แอปส่งคำขอที่เซิร์ฟเวอร์ไม่รับ (มักเป็น session หมดอายุ — ให้ผู้ใช้ปิดแอปแล้ว login ใหม่) · 401/403 = ไม่มีสิทธิ์ · 404 = ไม่พบ · 5xx = ฝั่งเซิร์ฟเวอร์ขัดข้อง/กำลังรีสตาร์ท · ข้อความ error เต็มดูได้ที่ DevTools (F12 → Network) ของเครื่องที่เกิด</p>'
+    + '<h3>เครื่องและฐานข้อมูล</h3><div class="card">'
+    + (m ? '<div class="row" style="justify-content:space-between"><span>RAM ว่าง</span><b>' + m.free_gb + ' / ' + m.total_gb + ' GB</b></div>' : '') + disks
+    + '<div class="row" style="justify-content:space-between;margin-top:6px"><span>ฐานข้อมูล</span><b>' + nf(db.size_mb) + ' MB · ' + nf(db.conns) + ' connection</b></div>'
+    + (R.online != null ? '<div class="row" style="justify-content:space-between"><span>ผู้ใช้ Hub ที่ใช้งานใน 10 นาที</span><b>' + nf(R.online) + '</b></div>' : '')
+    + '<div class="row" style="justify-content:space-between"><span>request ผ่าน tunnel วันนี้</span><b>' + nf(rq.tunnel) + ' / ' + nf(rq.limit || 100000) + '</b></div>'
+    + '<div class="row" style="justify-content:space-between"><span>request ผ่าน LAN วันนี้</span><b>' + nf(rq.lan) + '</b></div></div>'
+    + '<h3>แจ้งเตือนล่าสุด (12 บรรทัด)</h3><div class="card">' + (al || '<span class="muted small">ไม่มี</span>') + '</div>'
     + '</div></div>';
 }
 function adminHtml() {
@@ -574,6 +659,7 @@ function render() {
   else if (S.tab === 'req') st.insertAdjacentHTML('beforeend', reqHtml());
   else if (S.tab === 'sess') st.insertAdjacentHTML('beforeend', sessHtml());
   else if (S.tab === 'deploy') st.insertAdjacentHTML('beforeend', deployHtml());
+  else if (S.tab === 'srv') st.insertAdjacentHTML('beforeend', srvHtml());
 }
 async function openApp(key, force) {
   const a = S.apps.find((x) => x.key === key); if (!a) return;
@@ -702,6 +788,7 @@ const ACT = {
   async userBlock(id) { if (confirm('block ผู้ใช้นี้? (ออกจากทุกเครื่อง และ login ไม่ได้จนกว่าจะยกเลิก)')) await sessDo('hub_user_block', { p_id: id, p_block: true }, 'block ผู้ใช้แล้ว'); },
   async userUnblock(id) { await sessDo('hub_user_block', { p_id: id, p_block: false }, 'ยกเลิก block ผู้ใช้แล้ว'); },
   async reqReload() { await loadReq(); },
+  async srvReload() { await loadSrv(); },
   sumMo(k) { const M = S.sum; if (!S.sumNow) return; M.err = {}; M.month = monthShift(M.month || S.sumNow, +k); const lo = monthShift(S.sumNow, -1);   // เฉพาะเดือนปัจจุบัน + เดือนก่อนหน้า 1 เดือน
     if (M.month > S.sumNow) M.month = S.sumNow; if (M.month < lo) M.month = lo; render(); loadSum(); },
   sumReload() { loadSum(true); },
@@ -754,7 +841,7 @@ const ACT = {
   async logout() { const t = tok(); clearSession(); if (t) rpc('hub_logout', { p_token: t }).catch(() => {}); start(); },
   menu() { S.menu = !S.menu; if (!S.menu) S.sort = false; render(); },
   sort() { S.sort = !S.sort; render(); },
-  mv(a) { const [k, d] = String(a).split(','), me = S.session.me, all = [{ key: 'home' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin' }, { key: 'md' }, { key: 'sess' }, { key: 'req' }, { key: 'deploy' }] : []);
+  mv(a) { const [k, d] = String(a).split(','), me = S.session.me, all = [{ key: 'home' }].concat(S.apps).concat(me.is_admin ? [{ key: 'admin' }, { key: 'md' }, { key: 'sess' }, { key: 'srv' }, { key: 'req' }, { key: 'deploy' }] : []);
     const L = tabOrder(all).map((t) => t.key), i = L.indexOf(k), j = i + (+d); if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; LS.set('hub-tab-order', L); render(); },
   async tab(k) {
     S.menu = false; S.sort = false; S.tab = k; S.edit = null; render();
@@ -763,6 +850,7 @@ const ACT = {
     if (k === 'req') { await loadReq(); return; }
     if (k === 'sess') { await loadSess(); return; }
     if (k === 'deploy') { await loadDeploy(); return; }
+    if (k === 'srv') { await loadSrv(); return; }
     if (k !== 'home') await openApp(k).catch((e) => toast(e.message, true));
   },
   // some apps (e.g. ones that need a Google sign-in) may not open inside a frame on every phone → open in a new tab, signed in the same way
