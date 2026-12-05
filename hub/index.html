@@ -474,6 +474,9 @@ function srvHtml() {
   [].concat(H.disks || []).forEach((d) => { if (d.free_gb < (d.drive === 'C' ? 15 : 50)) warn.push('ดิสก์ ' + d.drive + ': เหลือ ' + d.free_gb + ' GB'); });
   if (R.errors_active > 0) warn.push('มี error จากแอปที่ยังเกิดอยู่ ' + R.errors_active + ' รายการ (ดูตารางด้านล่าง)');
   if (H.maint) warn.push('กำลังซ่อมบำรุงฐานข้อมูล (maintenance)');
+  const SH = R.sheet || null, shP = SH ? [].concat(SH.pending || []) : [];
+  const shOld = shP.filter((x) => x.oldest && (Date.now() - new Date(x.oldest).getTime()) > 2 * 86400e3);
+  if (shOld.length) warn.push('Google Sheet ยังตามไม่ทัน: ' + shOld.map((x) => x.tab + ' ' + x.rows + ' แถว').join(', ') + ' (ค้างเกิน 2 วัน)');
   const lvl = bad.length ? 'bad' : warn.length ? 'warn' : 'ok';
   const LV = { ok: ['#dcfce7', '#166534', 'ปกติ'], warn: ['#fef3c7', '#92400e', 'ต้องดู'], bad: ['#fee2e2', '#991b1b', 'มีปัญหา'] }[lvl];
   const dot = (up) => '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (up ? '#16a34a' : '#dc2626') + ';margin-right:6px"></span>';
@@ -511,6 +514,15 @@ function srvHtml() {
     + (eReal.length ? '<div class="card sum" style="overflow:auto;margin-top:0"><table>' + eHead + '<tbody>' + eReal.map(eRow).join('') + '</tbody></table></div>' : '<div class="card muted small">ไม่มี error ที่ต้องดู</div>')
     + (eExp.length ? '<details style="margin-top:6px"><summary class="muted small">error ที่เกิดตามที่ออกแบบไว้ ' + eExp.length + ' รายการ (Apps Script ที่ปิดแล้ว, ไอคอน) — ไม่ใช่ปัญหา</summary><div class="card sum" style="overflow:auto;margin-top:6px"><table>' + eHead + '<tbody>' + eExp.map(eRow).join('') + '</tbody></table></div></details>' : '')
     + '<p class="muted small" style="margin:6px 0 0">400 = แอปส่งคำขอที่เซิร์ฟเวอร์ไม่รับ (มักเป็น session หมดอายุ — ให้ผู้ใช้ปิดแอปแล้ว login ใหม่) · 401/403 = ไม่มีสิทธิ์ · 404 = ไม่พบ · 5xx = ฝั่งเซิร์ฟเวอร์ขัดข้อง/กำลังรีสตาร์ท · ข้อความ error เต็มดูได้ที่ DevTools (F12 → Network) ของเครื่องที่เกิด</p>'
+    + (SH ? '<h3>คัดลอกลง Google Sheet (ทุกวัน ' + esc(SH.at) + '–' + esc(SH.until) + (SH.on === '1' ? '' : ' · ปิดอยู่') + ')</h3><div class="card sum" style="overflow:auto;margin-top:0"><table>'
+      + '<thead><tr><th>Apps Script</th><th class="n">รอบ</th><th class="n">รายการ</th><th>สถานะวันนี้</th></tr></thead><tbody>'
+      + (['packing', 'extruder', 'prodapp'].map((s) => { const x = [].concat(SH.today || []).find((y) => y.source === s);
+          const nm = { packing: 'Packing', extruder: 'Extruder Param Log', prodapp: 'Production App' }[s];
+          return '<tr><td>' + nm + '</td><td class="n">' + (x ? nf(x.takes) : '-') + '</td><td class="n">' + (x ? nf(x.items) : '-') + '</td><td><small>'
+            + (!x ? '<span class="muted">ยังไม่ได้ส่งวันนี้</span>' : x.done_at ? 'ส่งครบ ' + esc(th(x.done_at)) : '<span style="color:var(--amber)">กำลังส่ง</span>') + '</small></td></tr>'; }).join(''))
+      + '</tbody></table>'
+      + (shP.length ? '<div class="muted small" style="margin-top:8px">ยังรอส่ง: ' + shP.map((x) => esc(x.tab) + ' ' + nf(x.rows) + ' แถว' + (x.items > x.rows ? ' (' + nf(x.items) + ' ครั้งที่บันทึก)' : '') + ' ตั้งแต่ ' + esc(th(x.oldest))).join(' · ') + '</div>' : '<div class="muted small" style="margin-top:8px">ไม่มีข้อมูลค้างส่ง — Sheet ครบ</div>')
+      + '</div>' : '')
     + '<h3>เครื่องและฐานข้อมูล</h3><div class="card">'
     + (m ? '<div class="row" style="justify-content:space-between"><span>RAM ว่าง</span><b>' + m.free_gb + ' / ' + m.total_gb + ' GB</b></div>' : '') + disks
     + '<div class="row" style="justify-content:space-between;margin-top:6px"><span>ฐานข้อมูล</span><b>' + nf(db.size_mb) + ' MB · ' + nf(db.conns) + ' connection</b></div>'
