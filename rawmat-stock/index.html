@@ -87,7 +87,7 @@
     W.fetch = function (u, o) {
       var url = typeof u === 'string' ? u : (u && u.url) || '', m = /\/rest\/v1\/rpc\/([a-z0-9_]+_stamp)(\?|$)/.exec(url), b = o && typeof o.body === 'string' ? o.body : null;
       if (!m || b === null || String((o && o.method) || 'GET').toUpperCase() !== 'POST') return g.f0.apply(W, arguments);
-      var k = m[1] + '|' + b, n = Date.now(), c = g.memo[k], gap = n - g.touch > g.idle ? g.slow : g.every;
+      var k = m[1] + '|' + b, n = Date.now(), c = g.memo[k], gap = (g.away || n - g.touch > g.idle) ? g.slow : g.every;
       if (c !== undefined && n - (g.last[k] || 0) < gap) return Promise.resolve(new Response(c, { status: 200, headers: { 'Content-Type': 'application/json' } }));
       g.last[k] = n;
       return g.f0.apply(W, arguments).then(function (r) { if (r.ok) r.clone().text().then(function (t) { g.memo[k] = t; }, function () {}); return r; });
@@ -96,6 +96,9 @@
   var wake = function () { var was = Date.now() - g.touch > g.idle; g.touch = Date.now(); if (was) g.last = {}; };
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (e) { document.addEventListener(e, wake, { capture: true, passive: true }); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) g.last = {}; });
+  /* 6 Dec 2026 (owner: ลดการใช้ request): inside the Hub, an app kept open in a hidden tab asks "anything new?" only every 5 min
+   * (like 10 min without a touch); back on that tab = ask at once. The Hub sends {bflHub:'tab', active} to its app frames. */
+  W.addEventListener('message', function (e) { var d = e && e.data; if (e.source !== W.parent || e.origin !== location.origin || !d || d.bflHub !== 'tab') return; var was = g.away; g.away = !d.active; if (was && !g.away) g.last = {}; });
 })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BFL Raw Material System · Bluefalo</title>

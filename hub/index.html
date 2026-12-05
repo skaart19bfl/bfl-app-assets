@@ -648,6 +648,8 @@ function render() {
   const st = document.getElementById('stage');
   let pg = st.querySelector('.page'); if (pg) pg.remove();
   st.querySelectorAll('iframe, .loading').forEach((f) => { f.style.display = f.dataset.app === S.tab ? '' : 'none'; });
+  // 6 Dec 2026: tell each app frame whether it is the tab on screen (hidden apps poll every 5 min instead of 30 s)
+  st.querySelectorAll('iframe').forEach((f) => { try { f.contentWindow.postMessage({ bflHub: 'tab', active: f.dataset.app === S.tab }, location.origin); } catch (e) { /* not loaded yet */ } });
   hubRelease();
   const tabApp = S.apps.find((x) => x.key === S.tab && x.frame === false);
   if (tabApp) st.insertAdjacentHTML('beforeend', '<div class="page"><div class="wrap col" style="max-width:460px;text-align:center;padding-top:48px">'
